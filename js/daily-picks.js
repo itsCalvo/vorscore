@@ -7,11 +7,11 @@ const statusMeta=s=>({won:["✓","Won","status-won"],lost:["✕","Lost","status-
 function renderGroup(g){
 const rows=g.picks.map(p=>{
 const [mark,label,cls]=statusMeta(p.result_status);
-return '<tr><td><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+" · ":"")+p.league)+' · '+esc(dateLabel(p.kickoff_at))+' '+esc(timeLabel(p.kickoff_at))+'</small></div></td><td><strong>'+esc(p.label)+'</strong><small>'+esc(p.model_version||p.model||"Model")+'</small></td><td class="confidence-cell">'+esc(p.confidence)+'%</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td>'+(p.provider_url?'<a class="match-link" href="'+esc(p.provider_url)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'—')+'</td></tr>';
+return '<tr><td><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+" · ":"")+p.league)+' · '+esc(dateLabel(p.kickoff_at))+' '+esc(timeLabel(p.kickoff_at))+'</small></div></td><td><strong>'+esc(p.label)+'</strong></td><td class="confidence-cell">'+esc(p.confidence)+'%</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td>'+(p.provider_url?'<a class="match-link" href="'+esc(p.provider_url)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'—')+'</td></tr>';
 }).join("");
 return '<section class="market-section"><div class="market-table-head"><div><p class="eyebrow">Market</p><h2>'+esc(g.label)+'</h2></div><span class="market-count">'+g.picks.length+' / 7 picks</span></div><div class="table-wrap"><table class="pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
 }
-function render(data){
+async function render(data){
 const stats=data.stats||{};
 $("#fixtureCount").textContent=stats.fixtures_today??0;
 $("#candidateCount").textContent=stats.eligible_market_candidates??0;
@@ -20,7 +20,17 @@ $("#feedStatus").textContent=data.feed?.latest_import?"Feed imported "+new Date(
 $("#feedStatus").classList.toggle("feed-stale",!!data.feed?.stale);
 $("#boardMessage").textContent=data.message||"Daily selection status unavailable.";
 const groups=data.groups||[];
-const featured=groups.flatMap(g=>(g.picks||[]).map(p=>({...p,market_label:g.label}))).filter(p=>Number.isFinite(Number(p.confidence))).sort((a,b)=>Number(b.confidence)-Number(a.confidence))[0];
+const candidates=groups.flatMap(g=>(g.picks||[]).map(p=>({...p,market_label:g.label}))).filter(p=>Number.isFinite(Number(p.confidence))).sort((a,b)=>Number(b.confidence)-Number(a.confidence)||Number(b.probability||0)-Number(a.probability||0));
+let featured=candidates[0]||null;
+let featuredMode="MODEL RANKED";
+try{
+ const {data:override,error:overrideError}=await supabaseClient.from("homepage_featured_pick").select("pick_id,prediction_date").eq("id",1).maybeSingle();
+ if(!overrideError&&override?.pick_id&&override.prediction_date===data.date){
+  const chosen=candidates.find(p=>p.id===override.pick_id);
+  if(chosen){featured=chosen;featuredMode="ADMIN SELECTED";}
+ }
+}catch(_overrideError){}
+set("heroPickMode",featuredMode);
 const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value??"—";};
 if(featured){
  set("heroLeague",[featured.country,featured.league].filter(Boolean).join(" · ")||"Football fixture");
@@ -40,7 +50,7 @@ try{
 const response=await fetch(SUPABASE_URL+"/functions/v1/daily-picks",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}"});
 const data=await response.json();
 if(!response.ok||!data.ok)throw new Error(data.error||"Daily picks request failed.");
-render(data);
+await render(data);
 }catch(error){$("#boardMessage").textContent="Could not load the daily board: "+String(error.message||error);$("#dailyGroups").innerHTML='<div class="empty-state">The selection service is unavailable. No fallback fixture dump is shown.</div>';}
 }
 load();
