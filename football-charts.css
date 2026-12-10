@@ -100,3 +100,8 @@
 .compact-values b{font-size:10px}
 .results-line{font-variant-numeric:tabular-nums}
 @media(max-width:650px){.load-more-wrap{flex-direction:column;gap:7px}.load-more-button{width:100%}}
+
+/* Recent Football Charts results */
+.fixture-state.finished{background:rgba(148,163,184,.14);color:#cbd5e1;border:1px solid rgba(148,163,184,.28)}
+.tile-score{font-weight:900!important;font-size:1rem!important;color:#f8fafc!important;letter-spacing:.04em}
+.finished-match{border-color:rgba(148,163,184,.25)}
