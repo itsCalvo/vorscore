@@ -20,6 +20,18 @@ $("#feedStatus").textContent=data.feed?.latest_import?"Feed imported "+new Date(
 $("#feedStatus").classList.toggle("feed-stale",!!data.feed?.stale);
 $("#boardMessage").textContent=data.message||"Daily selection status unavailable.";
 const groups=data.groups||[];
+const featured=groups.flatMap(g=>(g.picks||[]).map(p=>({...p,market_label:g.label}))).filter(p=>Number.isFinite(Number(p.confidence))).sort((a,b)=>Number(b.confidence)-Number(a.confidence))[0];
+const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value??"—";};
+if(featured){
+ set("heroLeague",[featured.country,featured.league].filter(Boolean).join(" · ")||"Football fixture");
+ set("heroHome",featured.home_team);set("heroAway",featured.away_team);
+ set("heroSelection",featured.label||featured.selection||featured.market_label||"Top model selection");
+ set("heroConfidence",Number(featured.confidence).toFixed(1)+"%");
+ set("heroKickoff",featured.kickoff_at?dateLabel(featured.kickoff_at)+" · "+timeLabel(featured.kickoff_at):"Kickoff TBC");
+}else{
+ set("heroLeague","No qualified selection published");
+ set("heroHome","—");set("heroAway","—");set("heroSelection","No top pick today");set("heroConfidence","—");set("heroKickoff","Check back after the next model refresh");
+}
 $("#dailyGroups").innerHTML=groups.length?groups.map(renderGroup).join(""):'<div class="empty-state"><strong>No valid picks to publish.</strong> The board will remain empty rather than inventing selections.</div>';
 }
 async function load(){
