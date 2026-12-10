@@ -67,7 +67,7 @@ async function loadDate(date){
   $("#archiveFixtures").innerHTML=fixtureHtml.length?fixtureHtml.join(""):'<div class="archive-empty"><strong>No fixtures saved for this date.</strong><span>Choose another date or move backwards/forwards. Empty dates are intentionally retained.</span></div>';
   $("#archivePicks").innerHTML=picks.length?picks.map(x=>pickCard(x)).join(""):'<div class="archive-empty"><strong>No new-system predictions recorded for this date.</strong><span>We only display picks that were actually published and saved. A blank date is not evidence of a prediction.</span></div>';
   $("#archiveLegacy").innerHTML=legacyPicks.length?legacyPicks.map(x=>pickCard(x,true)).join(""):'<div class="archive-empty"><strong>No legacy predictions recorded for this date.</strong><span>Legacy fixture records may still appear above, but are not included in new-system performance.</span></div>';
-  $("#dayFixtureCount").textContent=fixtures.length+legacyFixtures.length;$("#dayPickCount").textContent=picks.length;$("#dayLegacyCount").textContent=legacyPicks.length;
+  $("#dayFixtureCount").textContent=fixtures.length+legacyFixtures.length;$("#dayPickCount").textContent=picks.length;
   $("#archiveIntegrityNote").textContent="Data sources: Football Charts fixture archive, immutable daily_prediction_picks publication ledger, and the older fixtures/predictions tables. A prediction is shown against its publication date and fixture date; those dates can differ. Only the immutable publication ledger feeds the verified market performance figures.";
   $("#archiveLoadStatus").textContent="Loaded · "+(fixtures.length+legacyFixtures.length)+" fixtures · "+picks.length+" published picks";
  }catch(error){
