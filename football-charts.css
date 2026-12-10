@@ -258,3 +258,28 @@
 .active-market-content .market-table-head{margin-bottom:12px}
 .active-market-content .market-table-head h2{font-size:19px}
 @media(max-width:680px){.predictions-panel{padding:15px;margin:18px 0 30px}.predictions-intro{grid-template-columns:1fr;gap:12px;padding-bottom:15px}.market-tab{padding:10px 11px}.prediction-updated{text-align:left}}
+
+/* Tactical centre alongside the daily predictions */
+.homepage-command-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start;margin:24px 0 38px}
+.homepage-command-grid .predictions-panel{min-width:0;margin:0}
+.tactical-panel{position:sticky;top:18px;overflow:hidden;padding:19px;border:1px solid #d6a6424a;border-radius:18px;background:linear-gradient(155deg,#15283a,#0a1623 72%);box-shadow:0 16px 40px #0003}
+.tactical-heading h2{margin:5px 0 8px;font-size:23px;letter-spacing:-.7px}
+.tactical-heading>p:last-child{margin:0;color:#9aadc0;font-size:11px;line-height:1.65}
+.tactical-free{display:grid;gap:8px;margin:18px 0;padding:14px 0;border-top:1px solid #ffffff17;border-bottom:1px solid #ffffff17}
+.tactical-label{color:#d9b56c;font-size:8px;font-weight:950;letter-spacing:1.3px}
+.tactical-product{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #ffffff16;border-radius:10px;background:#ffffff06;color:#e9f0f6;text-decoration:none;transition:border-color .15s,transform .15s}
+.tactical-product:hover{border-color:#d6a64299;transform:translateY(-1px)}
+.tactical-product-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:#d6a64220;color:#f1c66e;font-size:13px;font-weight:950}
+.tactical-product>span:nth-child(2){display:grid;gap:4px;min-width:0}
+.tactical-product strong{font-size:12px}
+.tactical-product small{color:#91a5b8;font-size:9px;line-height:1.4}
+.tactical-product>b{margin-left:auto;color:#eac36f;font-size:17px}
+.tactical-premium h3{margin:9px 0 7px;font-size:17px;line-height:1.25}
+.tactical-premium p{margin:0 0 12px;color:#a8b8c7;font-size:10px;line-height:1.65}
+.tactical-premium p strong{color:#f0c56b}
+.tactical-premium-link{display:flex;justify-content:space-between;align-items:center;padding:10px 0;color:#e8c16e;font-size:10px;font-weight:850;text-decoration:none}
+.tactical-cta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;padding:12px 13px;border-radius:9px;background:var(--gold);color:#111a24;font-size:10px;font-weight:950;text-decoration:none}
+.tactical-premium>small{display:block;margin-top:10px;color:#8296a9;font-size:8px;line-height:1.5}
+@media(max-width:1100px){.homepage-command-grid{grid-template-columns:minmax(0,1fr) 270px;gap:12px}.tactical-panel{padding:15px}}
+@media(max-width:850px){.homepage-command-grid{grid-template-columns:1fr}.tactical-panel{position:static;display:grid;grid-template-columns:1fr 1fr;gap:18px}.tactical-heading{grid-column:1/-1}.tactical-free{margin:0;padding:0;border:0}.tactical-premium{padding-left:16px;border-left:1px solid #ffffff17}}
+@media(max-width:560px){.tactical-panel{grid-template-columns:1fr}.tactical-heading{grid-column:auto}.tactical-premium{padding:14px 0 0;border-left:0;border-top:1px solid #ffffff17}}
