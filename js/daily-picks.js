@@ -9,7 +9,7 @@ const rows=g.picks.map(p=>{
 const [mark,label,cls]=statusMeta(p.result_status);
 return '<tr><td><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+" · ":"")+p.league)+' · '+esc(dateLabel(p.kickoff_at))+' '+esc(timeLabel(p.kickoff_at))+'</small></div></td><td><strong>'+esc(p.label)+'</strong></td><td class="confidence-cell">'+esc(p.confidence)+'%</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td>'+(p.provider_url?'<a class="match-link" href="'+esc(p.provider_url)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'—')+'</td></tr>';
 }).join("");
-return '<section class="market-section"><div class="market-table-head"><div><p class="eyebrow">Market</p><h2>'+esc(g.label)+'</h2></div><span class="market-count">'+g.picks.length+' / 7 picks</span></div><div class="table-wrap"><table class="pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+return '<section class="market-section"><div class="market-table-head"><div><p class="eyebrow">Selected market</p><h2>'+esc(g.label)+'</h2></div><span class="market-count">'+g.picks.length+' / 5 picks</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No selections in this market today.</strong> We do not fill categories just to meet a quota.</div>')+'</section>';
 }
 async function render(data){
 const stats=data.stats||{};
@@ -42,7 +42,8 @@ if(featured){
 }
 const marketTabs=$("#marketTabs");
 const marketOrder=["straight-wins","over-1.5","under-1.5","btts","over-2.5","under-2.5","over-3.5","under-3.5"];
-const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)).filter(Boolean);
+const marketLabels={"straight-wins":"Straight Wins (1X2)","over-1.5":"Over 1.5","under-1.5":"Under 1.5","btts":"Both Teams to Score","over-2.5":"Over 2.5","under-2.5":"Under 2.5","over-3.5":"Over 3.5","under-3.5":"Under 3.5"};
+const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)||{id,label:marketLabels[id],picks:[]});
 const activeId=ordered.some(g=>g.id==="straight-wins")?"straight-wins":(ordered[0]?.id||"");
 marketTabs.innerHTML=ordered.map(g=>'<button class="market-tab'+(g.id===activeId?' active':'')+'" type="button" role="tab" aria-selected="'+(g.id===activeId)+'" data-market="'+esc(g.id)+'">'+esc(g.id==="straight-wins"?"Straight Wins (1X2)":g.label)+'</button>').join("");
 marketTabs.querySelectorAll(".market-tab").forEach(button=>button.addEventListener("click",()=>{
