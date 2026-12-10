@@ -36,7 +36,7 @@ function pickCard(r,legacy=false){
  const publishDate=legacy?(r.created_at||r.fixture_date):r.prediction_date;
  const fixtureDate=r.match_date||r.fixture_date;
  const selection=legacy?(r.pick||"Legacy pick"):(r.label||r.selection||"Selection");
- const confidence=r.confidence==null?"—":Number(r.confidence)+"%";
+ const confidence=r.confidence==null?"—":(Number(r.confidence)/10).toFixed(1)+"/10";
  const scoreHome=legacy?r.home_score:r.final_home_score,scoreAway=legacy?r.away_score:r.final_away_score;
  const score=scoreHome!==null&&scoreHome!==undefined&&scoreAway!==null&&scoreAway!==undefined?" · FT "+scoreHome+"–"+scoreAway:"";
  return '<article class="archive-record archive-pick-record"><div class="archive-record-top"><span>'+esc(r.league||"Football")+'</span><span class="archive-record-source '+(legacy?"legacy":"")+'">'+(legacy?"Legacy prediction":"Published snapshot")+'</span></div><div class="archive-pick-fixture"><strong>'+esc(r.home_team)+' <span>vs</span> '+esc(r.away_team)+'</strong><small>Published '+esc(String(publishDate||"").slice(0,10))+' · Fixture '+esc(String(fixtureDate||"").slice(0,10))+' · '+esc(time(r.kickoff_at||r.kickoff))+'</small></div><div class="archive-pick-meta"><div><span class="archive-market-name">'+esc(legacy?(r.category||"Legacy market"):marketName(r.market_key))+'</span><strong>'+esc(selection)+'</strong><small>Confidence: '+esc(confidence)+'</small></div><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span></div><div class="archive-record-foot"><span>'+esc(legacy?"Historical legacy record":"Original published selection")+'</span><span>'+esc(score)+'</span></div></article>';
