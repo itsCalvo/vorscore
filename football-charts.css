@@ -356,3 +356,47 @@
   .homepage-command-grid{grid-template-columns:minmax(0,1fr) 300px;gap:16px}
   .tactical-panel{position:sticky;top:14px}
 }
+
+
+/* Tactical Centre — premium strategy desk refresh */
+.tactical-panel{position:sticky;top:18px;align-self:start;padding:0;overflow:hidden;border:1px solid rgba(222,177,91,.25);border-radius:20px;background:linear-gradient(160deg,#111f30 0%,#091522 72%);box-shadow:0 24px 65px rgba(0,0,0,.32)}
+.tactical-hero{position:relative;isolation:isolate;overflow:hidden;padding:20px 19px 15px;background:radial-gradient(ellipse at 92% 16%,rgba(211,164,77,.2),transparent 38%),linear-gradient(145deg,#172a3d,#0c1a29 72%);border-bottom:1px solid rgba(255,255,255,.09)}
+.tactical-hero:after{content:"";position:absolute;z-index:-1;inset:auto -48px -118px auto;width:230px;height:230px;border:1px solid rgba(228,183,99,.15);border-radius:50%;box-shadow:0 0 0 22px rgba(228,183,99,.025),0 0 0 48px rgba(228,183,99,.02)}
+.tactical-hero-top,.tactical-hero-foot,.tactical-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tactical-kicker{display:flex;align-items:center;gap:7px;color:#e5c27e;font-size:8px;font-weight:900;letter-spacing:1.15px}
+.tactical-kicker i{width:6px;height:6px;border-radius:50%;background:#e7bd69;box-shadow:0 0 10px #e7bd69}
+.tactical-live{padding:5px 7px;border:1px solid #ffffff1c;border-radius:5px;color:#aebdca;font-size:7px;font-weight:900;letter-spacing:1px}
+.tactical-orbit{position:absolute;right:19px;top:58px;width:104px;height:104px;display:grid;place-items:center;border:1px solid rgba(226,183,102,.24);border-radius:50%;color:rgba(240,202,128,.8);font-size:30px;font-weight:950;letter-spacing:-3px}
+.tactical-orbit:before,.tactical-orbit:after{content:"";position:absolute;inset:9px;border:1px dashed rgba(226,183,102,.22);border-radius:50%}
+.tactical-orbit:after{inset:22px;border-style:solid;opacity:.55}
+.tactical-orbit i{position:absolute;right:8px;top:20px;width:7px;height:7px;border-radius:50%;background:#f2cb7d;box-shadow:0 0 12px #f2cb7d}
+.tactical-orbit b{position:absolute;left:9px;bottom:18px;width:5px;height:5px;border-radius:50%;background:#8fa9bd}
+.tactical-heading{position:relative;z-index:1;margin-top:30px;max-width:230px}
+.tactical-heading .eyebrow{margin:0 0 8px;color:#d9b56c;font-size:8px;font-weight:900;letter-spacing:1.5px}
+.tactical-heading h2{margin:0 0 10px;font-size:clamp(25px,2vw,31px);line-height:1.03;letter-spacing:-1.25px}
+.tactical-heading h2 em{color:#e6bd70;font-style:normal}
+.tactical-heading>p:last-child{max-width:230px;margin:0;color:#9eafbf;font-size:10px;line-height:1.65}
+.tactical-hero-foot{justify-content:flex-start;gap:7px;margin-top:20px;color:#7f94a8;font-size:7px;font-weight:850;letter-spacing:.75px}
+.tactical-free{display:grid;gap:8px;margin:0;padding:16px 16px 15px;border:0;border-bottom:1px solid rgba(255,255,255,.08)}
+.tactical-section-head{margin-bottom:3px}
+.tactical-label{color:#d9b56c;font-size:8px;font-weight:950;letter-spacing:1.25px}
+.tactical-section-note{color:#7f94a8;font-size:7px;font-weight:850;letter-spacing:.9px}
+.tactical-product{gap:11px;min-height:65px;padding:10px 11px;border:1px solid #ffffff12;border-radius:12px;background:linear-gradient(110deg,rgba(255,255,255,.055),rgba(255,255,255,.018));transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.tactical-product:hover{transform:translateY(-2px);border-color:#d6a64288;background:linear-gradient(110deg,rgba(214,166,66,.12),rgba(255,255,255,.025))}
+.tactical-product-icon{width:39px;height:39px;flex-basis:39px;border:1px solid rgba(226,183,102,.22);border-radius:10px;background:linear-gradient(145deg,#d6a6422c,#d6a6420b);font-size:13px;letter-spacing:-.5px}
+.tactical-product>span:nth-child(2){gap:5px}
+.tactical-product strong{font-size:12px;letter-spacing:.1px}
+.tactical-product small{font-size:9px;color:#91a5b8}
+.tactical-product small b{color:#e8c477;font-weight:900}
+.tactical-product-arrow{margin-left:auto;color:#eac36f;font-size:16px;font-weight:800}
+.tactical-premium{position:relative;display:block;padding:16px;background:radial-gradient(ellipse at 100% 0%,rgba(214,166,66,.1),transparent 55%)}
+.tactical-vip-tag{padding:4px 7px;border:1px solid #d6a64255;border-radius:5px;background:#d6a64214;color:#efc979;font-size:8px;font-weight:950;letter-spacing:1px}
+.tactical-premium h3{margin:11px 0 7px;font-size:17px;letter-spacing:-.35px}
+.tactical-premium p{margin:0 0 9px;color:#a8b8c7;font-size:10px;line-height:1.7}
+.tactical-premium p strong{color:#f0c56b}
+.tactical-premium-link{padding:8px 0 11px;color:#e8c16e;font-size:10px;font-weight:850}
+.tactical-cta{margin-top:0;padding:12px 13px;border:1px solid #f6d28c44;border-radius:10px;background:linear-gradient(110deg,#edc16d,#d5a34a);box-shadow:0 8px 22px rgba(214,166,66,.12);font-size:10px;letter-spacing:.1px;transition:transform .18s ease,filter .18s ease}
+.tactical-cta:hover{transform:translateY(-1px);filter:brightness(1.07)}
+.tactical-premium>small{margin-top:11px;font-size:8px}
+@media(max-width:850px){.tactical-panel{position:static;display:block;padding:0}.tactical-heading{grid-column:auto}.tactical-free{display:grid;grid-template-columns:1fr 1fr;padding:14px}.tactical-section-head{grid-column:1/-1}.tactical-premium{display:block;padding:15px;border:0}.tactical-premium-link,.tactical-cta{grid-column:auto;grid-row:auto}}
+@media(max-width:560px){.tactical-panel{position:static;padding:0}.tactical-hero{padding:17px 15px 13px}.tactical-orbit{right:13px;top:56px;width:82px;height:82px;font-size:25px}.tactical-heading{margin-top:26px;max-width:205px}.tactical-heading h2{font-size:25px}.tactical-heading>p:last-child{max-width:210px}.tactical-hero-foot{font-size:6px;gap:5px}.tactical-free{grid-template-columns:1fr 1fr;gap:7px;padding:12px}.tactical-product{min-height:62px;gap:7px;padding:8px}.tactical-product-icon{width:32px;height:32px;flex-basis:32px}.tactical-product strong{font-size:10px}.tactical-product small{font-size:8px}.tactical-product-arrow{font-size:13px}.tactical-premium{padding:13px}}
