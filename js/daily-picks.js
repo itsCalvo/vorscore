@@ -13,8 +13,6 @@ return '<section class="market-section"><div class="market-table-head"><div><p c
 }
 async function render(data){
 const stats=data.stats||{};
-$("#fixtureCount").textContent=stats.fixtures_today??0;
-$("#candidateCount").textContent=stats.eligible_market_candidates??0;
 $("#pickCount").textContent=stats.selected??0;
 $("#feedStatus").textContent=data.feed?.latest_import?"Feed imported "+new Date(data.feed.latest_import).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT · "+(data.feed.stale?"STALE":"freshness gate passed"):"Feed status unavailable";
 $("#feedStatus").classList.toggle("feed-stale",!!data.feed?.stale);
