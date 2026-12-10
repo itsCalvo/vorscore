@@ -30,8 +30,8 @@ try{
   if(chosen){featured=chosen;featuredMode="ADMIN SELECTED";}
  }
 }catch(_overrideError){}
-set("heroPickMode",featuredMode);
 const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value??"—";};
+set("heroPickMode",featuredMode);
 if(featured){
  set("heroLeague",[featured.country,featured.league].filter(Boolean).join(" · ")||"Football fixture");
  set("heroHome",featured.home_team);set("heroAway",featured.away_team);
