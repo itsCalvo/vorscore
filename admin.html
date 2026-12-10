@@ -169,6 +169,18 @@
     </div>
   </div>
 
+  <div class="panel" id="featuredPickPanel">
+    <h2>Homepage featured pick</h2>
+    <p class="blog-help">Automatic mode features the highest-confidence published pick across all markets. Select another pick to override it.</p>
+    <label for="featuredPickSelect">Today's featured prediction</label>
+    <select id="featuredPickSelect"><option value="">Automatic · highest confidence</option></select>
+    <div class="form-actions">
+      <button class="btn-save" id="saveFeaturedPickBtn" type="button">Save homepage pick</button>
+      <button class="btn-cancel" id="clearFeaturedPickBtn" type="button">Return to automatic</button>
+    </div>
+    <div id="featuredPickStatus" class="status-msg" aria-live="polite">Loading today's published picks…</div>
+  </div>
+
   <div class="panel" id="matchPanel">
     <h2 id="formTitle">Add a prediction</h2>
     <div class="grid">
@@ -304,6 +316,61 @@
 
   document.getElementById('syncFootballChartsBtn').addEventListener('click', syncFootballCharts);
 
+  async function loadFeaturedPickSettings(){
+    const select=document.getElementById('featuredPickSelect');
+    const status=document.getElementById('featuredPickStatus');
+    select.innerHTML='<option value="">Automatic · highest confidence</option>';
+    try{
+      const date=todayDate();
+      const [{data:picks,error:picksError},{data:override,error:overrideError}]=await Promise.all([
+        supabaseClient.from('daily_prediction_picks').select('id,home_team,away_team,league,label,confidence,kickoff_at,market_key').eq('prediction_date',date).order('confidence',{ascending:false}),
+        supabaseClient.from('homepage_featured_pick').select('pick_id,prediction_date').eq('id',1).maybeSingle()
+      ]);
+      if(picksError) throw picksError;
+      (picks||[]).forEach(pick=>{
+        const option=document.createElement('option');
+        option.value=pick.id;
+        option.textContent=`${pick.confidence}% · ${pick.home_team} vs ${pick.away_team} · ${pick.label}`;
+        select.appendChild(option);
+      });
+      if(!overrideError&&override?.prediction_date===date&&override.pick_id&&(picks||[]).some(p=>p.id===override.pick_id)){
+        select.value=override.pick_id;
+        status.textContent='Manual homepage override is active.';
+        status.className='status-msg ok';
+      }else{
+        status.textContent=picks?.length?`Automatic mode: the highest confidence pick (${picks[0].confidence}%) is featured.`:'No published picks yet for today. Automatic mode will activate when picks are published.';
+        status.className='status-msg';
+      }
+    }catch(error){
+      status.textContent='Could not load homepage picks: '+(error.message||error);
+      status.className='status-msg err';
+    }
+  }
+
+  async function saveFeaturedPick(automatic=false){
+    const status=document.getElementById('featuredPickStatus');
+    const pickId=document.getElementById('featuredPickSelect').value||null;
+    if(!automatic&&!pickId){
+      status.textContent='Choose a published pick, or use Return to automatic.';
+      status.className='status-msg err';
+      return;
+    }
+    const {error}=await supabaseClient.from('homepage_featured_pick').upsert({
+      id:1,pick_id:automatic?null:pickId,prediction_date:todayDate(),updated_at:new Date().toISOString()
+    },{onConflict:'id'});
+    if(error){
+      status.textContent='Could not save homepage selection: '+error.message;
+      status.className='status-msg err';
+      return;
+    }
+    status.textContent=automatic?'Automatic mode restored. The highest-confidence pick will be featured.':'Homepage featured pick updated.';
+    status.className='status-msg ok';
+    loadFeaturedPickSettings();
+  }
+
+  document.getElementById('saveFeaturedPickBtn').addEventListener('click',()=>saveFeaturedPick(false));
+  document.getElementById('clearFeaturedPickBtn').addEventListener('click',()=>saveFeaturedPick(true));
+
   async function checkSession(){
     if(!supabaseClient){
       document.getElementById('loginError').textContent = 'Connect Supabase in config.js first.';
@@ -382,6 +449,7 @@
     loadLivePicks();
     loadDrafts();
     loadBlogPosts();
+    loadFeaturedPickSettings();
     initializeFixtureAutocomplete();
   }
 
