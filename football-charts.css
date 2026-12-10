@@ -162,3 +162,29 @@
 .archive-integrity-note{margin:15px 0 0;padding:12px 14px;border-left:2px solid var(--gold);background:#111f2c;color:#91a6ba;font-size:10px;line-height:1.65}
 @media(max-width:760px){.archive-content-grid{grid-template-columns:1fr}.archive-section-head{align-items:flex-start;flex-direction:column}.archive-date-count{white-space:normal}}
 @media(max-width:520px){.archive-date-tools{grid-template-columns:1fr 1fr}.archive-date-label{grid-column:1/-1;grid-row:1}.archive-day-button{grid-row:2}.archive-summary-grid{gap:6px}.archive-mini-stat{padding:10px 8px;display:grid;gap:4px}.archive-mini-stat strong{font-size:16px}.archive-selected-date{align-items:flex-start;flex-direction:column}.archive-load-status{text-align:left}}
+
+
+/* Archive declutter: compact hierarchy, stacked records, details on demand */
+.archive-hero-simple{display:block;padding:30px 0 20px;margin-bottom:10px}
+.archive-hero-simple h1{font-size:clamp(34px,4vw,48px);margin:0}
+.archive-hero-simple .hero-copy{max-width:520px;margin-top:8px}
+.archive-performance,.archive-legacy-panel{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:#0a1724;overflow:hidden}
+.archive-performance>summary,.archive-legacy-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;cursor:pointer;list-style:none}
+.archive-performance>summary::-webkit-details-marker,.archive-legacy-panel>summary::-webkit-details-marker{display:none}
+.archive-performance>summary span:first-child,.archive-legacy-panel>summary span:first-child{display:grid;gap:4px}
+.archive-performance>summary b,.archive-legacy-panel>summary b{font-size:12px;color:#e5edf5}
+.archive-performance>summary small,.archive-legacy-panel>summary small{font-size:10px;color:#8399ad}
+.archive-detail-toggle{color:var(--gold);font-size:10px;font-weight:850}
+.archive-performance[open]>summary,.archive-legacy-panel[open]>summary{border-bottom:1px solid var(--line)}
+.archive-performance .table-wrap{margin:0 12px 12px}
+.archive-records-panel{margin:12px 0;padding:14px}
+.archive-records-panel .archive-panel-head{margin-bottom:10px}
+.archive-records-panel .archive-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+.archive-legacy-panel .archive-panel{border:0;border-radius:0;background:transparent;padding:12px}
+.archive-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.archive-date-tools{padding:10px;background:transparent;border:0;gap:8px}
+.archive-shortcuts{margin:8px 0 14px}
+.archive-selected-date{margin:14px 0 8px}
+.archive-selected-date h2{font-size:20px}
+.archive-integrity-note{font-size:9px;margin-top:10px}
+@media(max-width:700px){.archive-records-panel .archive-list{grid-template-columns:1fr}}
