@@ -371,13 +371,43 @@
   document.getElementById('saveFeaturedPickBtn').addEventListener('click',()=>saveFeaturedPick(false));
   document.getElementById('clearFeaturedPickBtn').addEventListener('click',()=>saveFeaturedPick(true));
 
+  function isDesignatedAdmin(user){
+    return user?.app_metadata?.role === 'admin' && user?.app_metadata?.admin === true;
+  }
+
+  async function requireAdmin(){
+    const { data:{ session }, error } = await supabaseClient.auth.getSession();
+    if(error || !session){
+      document.getElementById('dash').style.display='none';
+      document.getElementById('loginBox').style.display='block';
+      return false;
+    }
+    const { data:{ user }, error:userError } = await supabaseClient.auth.getUser();
+    if(userError || !isDesignatedAdmin(user)){
+      await supabaseClient.auth.signOut();
+      document.getElementById('dash').style.display='none';
+      document.getElementById('loginBox').style.display='block';
+      document.getElementById('loginError').textContent='This account is not authorised for VorScore administration.';
+      return false;
+    }
+    showDash();
+    return true;
+  }
+
   async function checkSession(){
     if(!supabaseClient){
       document.getElementById('loginError').textContent = 'Connect Supabase in config.js first.';
       return;
     }
     const { data:{ session } } = await supabaseClient.auth.getSession();
-    if(session){ showDash(); }
+    if(session){
+      const { data, error } = await supabaseClient.auth.refreshSession();
+      if(error || !data.session){
+        await supabaseClient.auth.signOut();
+        return;
+      }
+      await requireAdmin();
+    }
   }
 
   function decodeJwtPayload(token){
@@ -431,10 +461,10 @@
     }
     const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if(error){
-      errorEl.textContent = `${error.message} (${error.status || 'auth error'})`;
+      errorEl.textContent = error.message + ' (' + (error.status || 'auth error') + ')';
       return;
     }
-    showDash();
+    await requireAdmin();
   };
 
   document.getElementById('logoutBtn').onclick = async () => {
