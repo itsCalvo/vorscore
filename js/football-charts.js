@@ -8,7 +8,7 @@ const dateLabel=d=>new Date(d+"T12:00:00+03:00").toLocaleDateString("en-KE",{tim
 const liveStatus=s=>/^(live|inplay|1h|2h|ht|et|bt|pen)$/i.test(String(s||"").trim());
 const todayEAT=()=>eatDate(new Date());
 const isUpcomingOrLive=r=>liveStatus(r.status)||((r.kickoff_at?new Date(r.kickoff_at).getTime():Date.parse((r.match_date||"")+"T23:59:59+03:00"))>=Date.now());
-function modelFor(r){const a=r.model_predictions||{},m=a[r.selected_model]||a.dc_v2||a.dc_base;if(!m)return null;const c=m.calibrated&&Object.keys(m.calibrated).length?m.calibrated:null;return {m,p:c||m.raw||{}};}
+function modelFor(r){const a=r.model_predictions||{},m=a[r.selected_model]||a.dc_v2||a.dc_base;if(!m)return null;return {m,p:{...(m.raw||{}),...(m.calibrated||{})}};}
 function probs(r){
  const x=modelFor(r);if(!x||!r.model_ready||r.model_stale===true)return null;
  const p=x.p,home=Number(p.home),draw=Number(p.draw),away=Number(p.away);
@@ -17,7 +17,8 @@ function probs(r){
  return {home:valid(home),draw:valid(draw)??(valid(home)!==null&&valid(away)!==null?valid(1-home-away):null),away:valid(away),btts:valid(btts),noBtts:valid(btts)!==null?1-btts:null,o15:valid(over15),u15:valid(over15)!==null?1-over15:null,o25:valid(over25),u25:valid(over25)!==null?1-over25:null,o35:valid(over35),u35:valid(over35)!==null?1-over35:null,model:x.m.model||r.selected_model};
 }
 function marketLine(label,values){
- return '<div class="compact-market"><span class="compact-market-name">'+label+'</span><div class="compact-values">'+values.map(([name,value,highlight])=>'<span class="'+(highlight?'best-value':'')+'"><small>'+name+'</small><b>'+pct(value)+'</b></span>').join("")+'</div></div>';
+ const valid=values.map(x=>x[1]).filter(v=>Number.isFinite(v)),best=valid.length?Math.max(...valid):null;
+ return '<div class="compact-market"><span class="compact-market-name">'+label+'</span><div class="compact-values">'+values.map(([name,value])=>'<span class="'+(best!==null&&value===best?'best-value':'')+'"><small>'+name+'</small><b>'+pct(value)+'</b></span>').join("")+'</div></div>';
 }
 function card(r){
  const p=probs(r),ready=!!p,isToday=(r.kickoff_at?eatDate(r.kickoff_at):r.match_date)===todayEAT(),isLive=liveStatus(r.status);
