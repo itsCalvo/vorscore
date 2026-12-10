@@ -238,3 +238,23 @@
 
 /* Accumulator products */
 .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:24px 0}.product-card{padding:22px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(145deg,#122238,#0b1522)}.product-card.free{border-color:#23c8a855}.product-card.premium{border-color:#f0b43c55;background:linear-gradient(145deg,#251e12,#0d1724)}.product-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.product-kicker,.product-target{font-size:10px;font-weight:900;letter-spacing:1px;color:var(--teal)}.premium .product-kicker,.premium .product-target{color:var(--gold)}.product-card h2{font-size:25px;margin:14px 0 8px}.product-card p{color:var(--text-dim);font-size:13px;line-height:1.6;min-height:62px}.product-result{display:grid;gap:8px;margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:11px;background:#07111d88;font-size:13px}.product-result>span{color:var(--text-dim);line-height:1.5}.product-result.locked{border-color:#f0b43c33}.slip-odds{font-size:20px!important;font-weight:900;color:var(--gold)!important}.slip-leg{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:12px}.slip-leg span{color:var(--text-dim)}.slip-leg strong{text-align:right}.slip-status{font-size:10px;font-weight:900;letter-spacing:1px;color:var(--teal)}.product-notes{margin:32px 0;padding:22px;border:1px solid var(--border);border-radius:16px;background:#ffffff05}.product-notes h2{margin-top:0}.product-notes li{margin:9px 0;color:var(--text-dim);font-size:13px;line-height:1.5}.disclaimer{margin-top:20px;color:var(--text-faint);font-size:11px;line-height:1.6}@media(max-width:680px){.product-grid{grid-template-columns:1fr}.product-card p{min-height:0}.slip-leg{flex-direction:column;gap:4px}.slip-leg strong{text-align:left}}
+
+/* Homepage predictions: one market visible at a time */
+.predictions-panel{margin:24px 0 42px;padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(155deg,#0e1d2c,#091522)}
+.predictions-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:24px;align-items:center;padding:5px 2px 20px}
+.predictions-intro h2{margin:4px 0 8px;font-size:clamp(25px,3vw,34px);letter-spacing:-.8px}
+.predictions-intro p:not(.eyebrow){max-width:760px;margin:0;color:#9aadc0;font-size:12px;line-height:1.7}
+.prediction-disclaimer{display:grid;gap:6px;padding:13px 15px;border:1px solid #d7a64444;border-radius:11px;background:#d7a6440b}
+.prediction-disclaimer strong{color:#eac36f;font-size:11px}
+.prediction-disclaimer span{color:#aebdcb;font-size:10px;line-height:1.55}
+.market-tabs-wrap{overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line)}
+.market-tabs{display:flex;gap:7px;min-width:max-content;padding:0 0 12px}
+.market-tab{padding:10px 13px;border:1px solid #2b4055;border-radius:8px;background:#102033;color:#9db0c3;font:inherit;font-size:10px;font-weight:850;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.market-tab:hover{border-color:#d7a64499;color:#f0cf8b}
+.market-tab.active{border-color:#d7a644;background:#d7a644;color:#101923;box-shadow:0 5px 18px #d7a64420}
+.market-tab:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.prediction-updated{margin:12px 0 4px;text-align:right}
+.active-market-content .market-section{margin:0;padding-top:10px}
+.active-market-content .market-table-head{margin-bottom:12px}
+.active-market-content .market-table-head h2{font-size:19px}
+@media(max-width:680px){.predictions-panel{padding:15px;margin:18px 0 30px}.predictions-intro{grid-template-columns:1fr;gap:12px;padding-bottom:15px}.market-tab{padding:10px 11px}.prediction-updated{text-align:left}}
