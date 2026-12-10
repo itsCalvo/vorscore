@@ -39,12 +39,12 @@ function renderSlip(row){
  const rows=renderRows(legs);
  return '<div class="slip-summary"><div><strong>'+esc(labels[row.product_key])+' · '+esc(row.prediction_date)+'</strong><span class="slip-status">PUBLISHED COMBINATION</span></div><div class="slip-summary-odds"><small>COMBINED ODDS</small><b>'+(row.combined_odds?Number(row.combined_odds).toFixed(2):"Odds pending")+'</b></div></div>'+
  (rows?'<div class="table-wrap slip-table-wrap"><table class="pick-table slip-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state">No selections have been recorded for this slip.</div>')+
- '<div class="slip-bottom"><span>'+legs.length+' '+(legs.length===1?"SELECTION":"SELECTIONS")+'</span><span class="slip-status">'+esc(row.result_status||"pending").toUpperCase()+'</span></div>';
+ '<div class="slip-bottom"><span class="slip-status">'+esc(row.result_status||"pending").toUpperCase()+'</span></div>';
 }
 function renderSuggestion(productLabel,legs,rank){
- if(!legs.length)return '<strong>No suggested combination yet</strong><span>Not enough published market picks at rank '+rank+'.</span>';
+ if(!legs.length)return '<strong>No suggested combination yet</strong><span>Not enough published selections are available yet.</span>';
  const rows=renderRows(legs);
- return '<div class="slip-summary"><div><strong>'+esc(productLabel)+' · Suggested combination</strong><span class="slip-status">PREVIEW · NOT PUBLISHED</span></div><div class="slip-summary-odds"><small>COMBINED ODDS</small><b>Pending</b></div></div><div class="table-wrap slip-table-wrap"><table class="pick-table slip-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="slip-bottom"><span>'+legs.length+' '+(legs.length===1?"SELECTION":"SELECTIONS")+'</span><span class="slip-status">HIGHEST-CONFIDENCE DUPLICATE RULE</span></div>';
+ return '<div class="slip-summary"><div><strong>'+esc(productLabel)+' · Suggested combination</strong><span class="slip-status">PREVIEW · NOT PUBLISHED</span></div><div class="slip-summary-odds"><small>COMBINED ODDS</small><b>Pending</b></div></div><div class="table-wrap slip-table-wrap"><table class="pick-table slip-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="slip-bottom"><span class="slip-status">PREVIEW · NOT PUBLISHED</span></div>';
 }
 async function load(){
  $("accumulatorDate").textContent="For "+today()+" · Kenya time";
