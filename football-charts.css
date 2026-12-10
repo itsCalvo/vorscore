@@ -30,3 +30,25 @@
 .detail-note{margin:10px 0 2px;color:#8094a8;font-size:10px;line-height:1.6}
 .fixture-details .match-link{margin-top:8px}
 @media(max-width:700px){.fixtures-heading{align-items:start;flex-direction:column;padding-top:28px}.feed-stamp{text-align:left}.fixture-tools{align-items:stretch;flex-direction:column}.fixture-tools .search-wrap{flex:auto}.fixture-tools .filter-select{width:100%}.fixture-tools .pills{width:100%}.fixture-tools .pills button{flex:1}.fixture-row{padding:12px}.fixture-meta{font-size:9px}.fixture-main{gap:7px}.fixture-team{font-size:13px}.fixture-details .prob-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Daily prediction tables */
+.market-section{margin:28px 0 38px}
+.market-table-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:12px}
+.market-table-head h2{margin:2px 0 0}
+.market-count{font-size:12px;font-weight:800;color:#9eb2c8;background:#142538;border:1px solid #263b51;border-radius:999px;padding:7px 11px;white-space:nowrap}
+.table-wrap{overflow-x:auto;border:1px solid #203449;border-radius:14px;background:#0b1724}
+.pick-table{width:100%;border-collapse:collapse;min-width:720px}
+.pick-table th{padding:12px 14px;text-align:left;color:#849bb2;font-size:10px;letter-spacing:.09em;text-transform:uppercase;background:#101f2e}
+.pick-table td{padding:13px 14px;border-top:1px solid #1b2d40;font-size:13px;vertical-align:middle}
+.pick-table tbody tr:hover{background:#102133}
+.fixture-cell strong{display:block;color:#eef5fb;font-weight:750}
+.fixture-cell strong span{color:#8298ae;font-weight:500}
+.fixture-cell small,.pick-table td small{display:block;color:#8298ae;font-size:10px;margin-top:5px}
+.pick-table td:nth-child(2) strong{display:block;color:#dce8f4}
+.confidence-cell{font-variant-numeric:tabular-nums;font-size:15px!important;font-weight:850;color:#dce8f4}
+.pick-status{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;white-space:nowrap}
+.pick-status b{font-size:15px}
+.status-won{color:#39d98a}.status-lost{color:#ff6978}.status-pending{color:#e9c35d}.status-void{color:#91a1b2}
+.score-line{font-variant-numeric:tabular-nums}
+@media(max-width:700px){.market-table-head{align-items:center}.pick-table th,.pick-table td{padding:11px 10px}.market-count{font-size:11px}}
