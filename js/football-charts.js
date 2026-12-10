@@ -1,5 +1,5 @@
 (() => {
-const $=s=>document.querySelector(s), state={rows:[],date:"all",search:"",league:"all"};
+const $=s=>document.querySelector(s), state={rows:[],date:"all",search:"",league:"all",visibleLimit:25};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct=v=>Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=1?Math.round(Number(v)*100)+"%":"—";
 const eatDate=v=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(v));
@@ -37,8 +37,9 @@ function card(r){
 }
 function visible(){return state.rows.filter(r=>{const d=r.kickoff_at?eatDate(r.kickoff_at):r.match_date;if(state.date==="today"&&d!==todayEAT())return false;if(state.date==="tomorrow"&&d!==eatDate(new Date(Date.now()+86400000)))return false;if(state.league!=="all"&&state.league!==r.league_code)return false;if(state.search&&![r.home_team,r.away_team,r.league_name,r.country].join(" ").toLowerCase().includes(state.search))return false;return true;});}
 function render(){
- const rows=visible();$("#matchGrid").innerHTML=rows.length?rows.map(card).join(""):'<div class="empty-state"><strong>No fixtures match those filters.</strong>Try another date, league or search.</div>';
- $("#shownCount").textContent=rows.length;
+ const rows=visible(),shown=rows.slice(0,state.visibleLimit);$("#matchGrid").innerHTML=rows.length?shown.map(card).join(""):'<div class="empty-state"><strong>No fixtures match those filters.</strong>Try another date, league or search.</div>';
+ $("#shownCount").textContent=rows.length?("Showing "+shown.length+" of "+rows.length):"0";
+ const remaining=Math.max(0,rows.length-shown.length);$("#loadMoreWrap").hidden=remaining===0;$("#loadMoreMatches").textContent="See more games · "+Math.min(25,remaining)+" more";$("#loadMoreHint").textContent=remaining?remaining+" remaining":"";
  const latest=state.rows.map(r=>r.fetched_at).filter(Boolean).sort().at(-1),ageHours=latest?(Date.now()-new Date(latest).getTime())/36e5:null;
  $("#lastUpdated").textContent=latest?"Feed last imported "+new Date(latest).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT"+(ageHours>24?" · STALE — refresh required":" · Fresh"):"Awaiting first import";
  $("#lastUpdated").classList.toggle("feed-stale",ageHours>24);
@@ -54,9 +55,10 @@ async function load(){
  $("#leagueFilter").innerHTML='<option value="all">All leagues</option>'+leagues.map(([c,n])=>'<option value="'+esc(c)+'">'+esc(n)+'</option>').join("");
  render();
 }
-document.querySelectorAll("[data-date]").forEach(b=>b.addEventListener("click",()=>{state.date=b.dataset.date;render();}));
-$("#searchMatches").addEventListener("input",e=>{state.search=e.target.value.trim().toLowerCase();render();});
-$("#leagueFilter").addEventListener("change",e=>{state.league=e.target.value;render();});
+document.querySelectorAll("[data-date]").forEach(b=>b.addEventListener("click",()=>{state.date=b.dataset.date;state.visibleLimit=25;render();}));
+$("#searchMatches").addEventListener("input",e=>{state.search=e.target.value.trim().toLowerCase();state.visibleLimit=25;render();});
+$("#leagueFilter").addEventListener("change",e=>{state.league=e.target.value;state.visibleLimit=25;render();});
 $("#refreshFeed").addEventListener("click",load);
+$("#loadMoreMatches").addEventListener("click",()=>{state.visibleLimit+=25;render();});
 const today=eatDate(new Date());$("#dateToday").textContent="Today · "+today;$("#dateTomorrow").textContent="Tomorrow · "+eatDate(new Date(Date.now()+86400000));load();
 })();
