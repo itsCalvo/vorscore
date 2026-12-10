@@ -84,3 +84,19 @@
 .tile-source{display:inline-block;margin-top:6px;color:var(--gold);font-size:9px;font-weight:800}
 @media(max-width:1050px){.fixture-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.fixture-grid{grid-template-columns:1fr;gap:8px}.fixture-tile{padding:12px}.tile-teams strong{font-size:13px}}
+
+
+/* Fixture discovery: progressive loading and clearer card hierarchy */
+.load-more-wrap{display:flex;align-items:center;justify-content:center;gap:14px;padding:24px 0 8px}
+.load-more-button{min-width:210px;padding:12px 20px;border:1px solid #d9a43e66;border-radius:10px;background:linear-gradient(135deg,#f2b84b20,#f2b84b0d);color:#f4c66f;font:inherit;font-size:11px;font-weight:900;letter-spacing:.35px;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.load-more-button:hover{background:#f2b84b2b;border-color:#f2b84b;transform:translateY(-1px)}
+.load-more-button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.load-more-hint{color:#8297aa;font-size:10px}
+.fixture-tile{box-shadow:0 8px 22px #00000016;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.fixture-tile:hover{transform:translateY(-2px);border-color:#ffffff25;box-shadow:0 12px 28px #00000030}
+.tile-teams{min-height:34px}
+.compact-market{grid-template-columns:76px minmax(0,1fr);padding:6px 0}
+.compact-values>span{padding:4px 6px}
+.compact-values b{font-size:10px}
+.results-line{font-variant-numeric:tabular-nums}
+@media(max-width:650px){.load-more-wrap{flex-direction:column;gap:7px}.load-more-button{width:100%}}
