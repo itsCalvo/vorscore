@@ -31,7 +31,7 @@ function renderRows(legs){
   const selection=p.selection||p.label||"Selection";
   const market=p.market_label||p.market||"";
   const score=p.final_home_score!==null&&p.final_home_score!==undefined&&p.final_away_score!==null&&p.final_away_score!==undefined?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':"";
-  return '<tr><td><div class="fixture-cell"><strong>'+esc(fixture[0])+' <span>vs</span> '+esc(fixture[1])+'</strong><small>'+esc(meta?meta+" · ":"")+esc(dateLabel(kickoff))+' · '+esc(timeLabel(kickoff))+'</small></div></td><td><strong>'+esc(selection)+'</strong>'+(market?'<small class="slip-market-label">'+esc(market)+'</small>':"")+'</td><td class="confidence-cell">'+(p.confidence!==undefined&&p.confidence!==null?esc(p.confidence)+'%':"—")+'</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+score+'</td></tr>';
+  return '<tr><td><div class="fixture-cell"><strong>'+esc(fixture[0])+' <span>vs</span> '+esc(fixture[1])+'</strong><small>'+esc(meta?meta+" · ":"")+esc(dateLabel(kickoff))+' · '+esc(timeLabel(kickoff))+'</small></div></td><td><strong>'+esc(selection)+'</strong>'+(market?'<small class="slip-market-label">'+esc(market)+'</small>':"")+'</td><td class="confidence-cell">'+(p.confidence!==undefined&&p.confidence!==null?(Number(p.confidence)/10).toFixed(1)+'/10':"—")+'</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+score+'</td></tr>';
  }).join("");
 }
 function renderSlip(row){
