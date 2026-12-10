@@ -7,7 +7,8 @@ const eatTime=v=>v?new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",ho
 const dateLabel=d=>new Date(d+"T12:00:00+03:00").toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi",weekday:"short",day:"numeric",month:"short"});
 const liveStatus=s=>/^(live|inplay|1h|2h|ht|et|bt|pen)$/i.test(String(s||"").trim());
 const todayEAT=()=>eatDate(new Date());
-const isUpcomingOrLive=r=>liveStatus(r.status)||((r.kickoff_at?new Date(r.kickoff_at).getTime():Date.parse((r.match_date||"")+"T23:59:59+03:00"))>=Date.now());
+const isFinished=r=>r.result_status==="finished"||(/^(finished|complete|completed|ft|aet)$/i.test(String(r.status||""))&&r.home_score!==null&&r.away_score!==null);
+const isUpcomingOrLive=r=>isFinished(r)||liveStatus(r.status)||((r.kickoff_at?new Date(r.kickoff_at).getTime():Date.parse((r.match_date||"")+"T23:59:59+03:00"))>=Date.now());
 function modelFor(r){const a=r.model_predictions||{},m=a[r.selected_model]||a.dc_v2||a.dc_base;if(!m)return null;return {m,p:{...(m.raw||{}),...(m.calibrated||{})}};}
 function probs(r){
  const x=modelFor(r);if(!x||!r.model_ready||r.model_stale===true)return null;
@@ -21,8 +22,8 @@ function marketLine(label,values){
  return '<div class="compact-market"><span class="compact-market-name">'+label+'</span><div class="compact-values">'+values.map(([name,value])=>'<span class="'+(best!==null&&value===best?'best-value':'')+'"><small>'+name+'</small><b>'+pct(value)+'</b></span>').join("")+'</div></div>';
 }
 function card(r){
- const p=probs(r),ready=!!p,isToday=(r.kickoff_at?eatDate(r.kickoff_at):r.match_date)===todayEAT(),isLive=liveStatus(r.status);
- const status=isLive?'<span class="fixture-state live">LIVE</span>':ready?'<span class="fixture-state ready">MODEL READY</span>':'<span class="fixture-state pending">'+(r.model_stale===true?"STALE":r.model_predictions?"NOT CLEARED":"PENDING")+'</span>';
+ const p=probs(r),ready=!!p,isToday=(r.kickoff_at?eatDate(r.kickoff_at):r.match_date)===todayEAT(),isLive=liveStatus(r.status),isFinal=isFinished(r);
+ const status=isLive?'<span class="fixture-state live">LIVE</span>':isFinal?'<span class="fixture-state finished">FINISHED</span>':ready?'<span class="fixture-state ready">MODEL READY</span>':'<span class="fixture-state pending">'+(r.model_stale===true?"STALE":r.model_predictions?"NOT CLEARED":"PENDING")+'</span>';
  const markets=ready
   ? '<div class="compact-markets">'+
     marketLine("1X2",[["1",p.home],["X",p.draw],["2",p.away]])+
@@ -33,7 +34,7 @@ function card(r){
     '</div><div class="compact-foot">'+esc(p.model||"Model")+' · probabilities, not odds</div>'
   : '<div class="compact-no-model">'+(r.model_stale===true?"Model data is stale.":r.model_predictions?"Model has not cleared its quality checks.":"Model predictions are not available yet.")+'</div>';
  const day=r.kickoff_at?dateLabel(eatDate(r.kickoff_at)):dateLabel(r.match_date);
- return '<article class="fixture-tile '+(isToday?"today-match ":"")+(isLive?"live-match":"")+'"><div class="tile-top"><span class="tile-league">'+esc(r.country||"")+(r.country&&r.league_name?" · ":"")+esc(r.league_name||r.league_code||"Football")+'</span>'+status+'</div><div class="tile-date">'+(isLive?"LIVE · ":isToday?"TODAY · ":"")+esc(day)+' · '+esc(r.kickoff_at?eatTime(r.kickoff_at):r.kickoff_utc?r.kickoff_utc+" UTC":"Kickoff TBC")+'</div><div class="tile-teams"><strong>'+esc(r.home_team)+'</strong><span>vs</span><strong>'+esc(r.away_team)+'</strong></div>'+markets+(r.provider_url?'<a class="tile-source" href="'+esc(r.provider_url)+'" target="_blank" rel="noopener noreferrer">Match source ↗</a>':"")+'</article>';
+ return '<article class="fixture-tile '+(isToday?"today-match ":"")+(isLive?"live-match ":"")+(isFinal?"finished-match":"")+'"><div class="tile-top"><span class="tile-league">'+esc(r.country||"")+(r.country&&r.league_name?" · ":"")+esc(r.league_name||r.league_code||"Football")+'</span>'+status+'</div><div class="tile-date">'+(isLive?"LIVE · ":isFinal?"FULL TIME · ":isToday?"TODAY · ":"")+esc(day)+' · '+esc(isFinal?"FT":r.kickoff_at?eatTime(r.kickoff_at):r.kickoff_utc?r.kickoff_utc+" UTC":"Kickoff TBC")+'</div><div class="tile-teams"><strong>'+esc(r.home_team)+'</strong><span class="tile-score">'+(isFinal?esc(r.home_score)+" – "+esc(r.away_score):"vs")+'</span><strong>'+esc(r.away_team)+'</strong></div>'+markets+(r.provider_url?'<a class="tile-source" href="'+esc(r.provider_url)+'" target="_blank" rel="noopener noreferrer">Match source ↗</a>':"")+'</article>';
 }
 function visible(){return state.rows.filter(r=>{const d=r.kickoff_at?eatDate(r.kickoff_at):r.match_date;if(state.date==="today"&&d!==todayEAT())return false;if(state.date==="tomorrow"&&d!==eatDate(new Date(Date.now()+86400000)))return false;if(state.league!=="all"&&state.league!==r.league_code)return false;if(state.search&&![r.home_team,r.away_team,r.league_name,r.country].join(" ").toLowerCase().includes(state.search))return false;return true;});}
 function render(){
@@ -48,9 +49,9 @@ function render(){
 async function load(){
  if(typeof supabaseClient==="undefined"||!supabaseClient){$("#matchGrid").innerHTML='<div class="empty-state"><strong>Database connection unavailable.</strong>Check public Supabase configuration.</div>';return;}
  $("#matchGrid").innerHTML='<div class="empty-state">Loading upcoming fixture feed…</div>';
- const {data,error}=await supabaseClient.from("football_charts_matches").select("slug,match_date,kickoff_at,kickoff_utc,status,league_code,country,league_name,home_team,away_team,provider_url,model_predictions,selected_model,model_computed_at,model_data_through,model_stale,matches_behind,model_ready,attribution,fetched_at").gte("match_date",todayEAT()).order("match_date",{ascending:true}).order("kickoff_at",{ascending:true}).limit(1000);
+ const since=new Date(Date.now()-7*86400000).toISOString().slice(0,10);const {data,error}=await supabaseClient.from("football_charts_matches").select("slug,match_date,kickoff_at,kickoff_utc,status,league_code,country,league_name,home_team,away_team,home_score,away_score,result_status,result_fetched_at,provider_url,model_predictions,selected_model,model_computed_at,model_data_through,model_stale,matches_behind,model_ready,attribution,fetched_at").gte("match_date",since).order("match_date",{ascending:false}).order("kickoff_at",{ascending:false}).limit(1500);
  if(error){$("#matchGrid").innerHTML='<div class="empty-state"><strong>Could not load fixture feed.</strong>'+esc(error.message)+'</div>';return;}
- state.rows=(data||[]).filter(isUpcomingOrLive);
+ state.rows=(data||[]).filter(isUpcomingOrLive).sort((a,b)=>{const group=r=>liveStatus(r.status)?0:isFinished(r)?1:2;const g=group(a)-group(b);if(g)return g;const ta=Date.parse(a.kickoff_at||a.match_date),tb=Date.parse(b.kickoff_at||b.match_date);return group(a)===1?tb-ta:ta-tb;});
  const leagues=[...new Map(state.rows.filter(r=>r.league_code).map(r=>[r.league_code,r.league_name||r.league_code])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
  $("#leagueFilter").innerHTML='<option value="all">All leagues</option>'+leagues.map(([c,n])=>'<option value="'+esc(c)+'">'+esc(n)+'</option>').join("");
  render();
