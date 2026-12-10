@@ -10,20 +10,20 @@
 </head>
 <body><div class="app-shell">
 <header class="top-nav"><a class="brand" href="index.html"><span class="brand-mark">V</span>Vor<span>Score</span></a>
-<nav class="nav-links" aria-label="Main navigation"><a class="active" href="index.html">Daily picks</a><a href="matches.html">All fixtures</a><a href="blog.html">Analysis blog</a></nav><div class="nav-status"><span class="dot"></span>Selection engine</div></header>
+<nav class="nav-links" aria-label="Main navigation"><a class="active" href="index.html">Daily picks</a><a href="matches.html">All fixtures</a><a href="performance.html">Performance</a><a href="blog.html">Analysis blog</a></nav><div class="nav-status"><span class="dot"></span>Selection engine</div></header>
 <main>
-<section class="hero"><div><p class="eyebrow">Football intelligence · EAT</p><h1>Fewer picks.<br><em>Stronger reasons.</em></h1><p class="hero-copy">The daily board shows only the strongest model-backed market selections. Minimum confidence: 60%. One selection per match. Every competition is eligible; no match is included just to fill a quota.</p></div>
-<aside class="note"><strong>How picks qualify</strong>Probability gate passed · model data current · confidence ≥60% · strongest eligible market per fixture. Probabilities are model estimates, not guarantees or bookmaker odds.</aside></section>
+<section class="hero"><div><p class="eyebrow">Football intelligence · EAT</p><h1>Fewer picks.<br><em>Stronger reasons.</em></h1><p class="hero-copy">The public board ranks model-backed selections by probability: up to seven picks in each market. No minimum confidence cutoff and no quota-filling.</p></div>
+<aside class="note"><strong>Public selection rules</strong>Current model data · highest probability first · maximum seven per market · no minimum confidence cutoff. The same fixture may appear in different markets. Probabilities are estimates, not guarantees or bookmaker odds.</aside></section>
 <section class="stats" aria-label="Daily selection statistics">
 <div class="stat"><div class="stat-label">Fixtures today</div><div class="stat-value" id="fixtureCount">—</div><div class="stat-sub">Scheduled in Kenya time</div></div>
-<div class="stat"><div class="stat-label">Eligible picks</div><div class="stat-value" id="candidateCount">—</div><div class="stat-sub">After confidence and model gates</div></div>
-<div class="stat"><div class="stat-label">Published picks</div><div class="stat-value" id="pickCount">—</div><div class="stat-sub">Maximum 8 · no forced quota</div></div>
-<div class="stat"><div class="stat-label">Minimum confidence</div><div class="stat-value">60%</div><div class="stat-sub">All supported markets</div></div>
+<div class="stat"><div class="stat-label">Eligible picks</div><div class="stat-value" id="candidateCount">—</div><div class="stat-sub">After model-quality gates</div></div>
+<div class="stat"><div class="stat-label">Published picks</div><div class="stat-value" id="pickCount">—</div><div class="stat-sub">Maximum 56 · no forced quota</div></div>
+<div class="stat"><div class="stat-label">Market groups</div><div class="stat-value">8</div><div class="stat-sub">Up to 7 selections each</div></div>
 </section>
-<section><div class="section-head"><div><p class="eyebrow">Today's shortlist</p><h2>Qualified predictions</h2><p>One strongest selection per match, ranked by probability and model quality.</p></div><div class="last-updated" id="feedStatus">Calculating today's shortlist…</div></div>
+<section><div class="section-head"><div><p class="eyebrow">Today's shortlist</p><h2>Qualified predictions</h2><p>Each market is ranked independently by model probability. Status updates when results are settled.</p></div><div class="last-updated" id="feedStatus">Calculating today's shortlist…</div></div>
 <div id="boardMessage" class="note" style="margin:14px 0">Loading the daily selection engine…</div>
 <div id="dailyGroups"></div>
 </section>
 </main>
-<footer class="footer"><div>© <span id="year"></span> VorScore. Statistical analysis, not betting guarantees.</div><div><a href="matches.html">Browse all fixtures</a> · All kickoff times shown in Africa/Nairobi (EAT).</div></footer>
+<footer class="footer"><div>© <span id="year"></span> VorScore. Statistical analysis, not betting guarantees.</div><div><a href="matches.html">Browse all fixtures</a> · <a href="performance.html">Past performance</a> · All kickoff times shown in Africa/Nairobi (EAT).</div></footer>
 </div><script src="config.js"></script><script src="js/daily-picks.js"></script><script>document.getElementById("year").textContent=new Date().getFullYear();</script></body></html>
