@@ -45,7 +45,7 @@ async function loadSummary(){
  const rows=await readAll("daily_prediction_picks",PICK_FIELDS,"prediction_date");setSummary(rows);
  const legacy=await readAll("fixtures","fixture_date,fixture_id","fixture_date").catch(()=>[]);
  const fc=await readAll("football_charts_matches","match_date","match_date").catch(()=>[]);
- const dates=[...legacy.map(x=>x.fixture_date),...fc.map(x=>x.match_date),...rows.map(x=>x.prediction_date)].filter(Boolean).sort();
+ const dates=[...legacy.map(x=>x.fixture_date),...fc.map(x=>x.match_date),...rows.flatMap(x=>[x.prediction_date,x.match_date])].filter(Boolean).sort();
  state.oldest=dates[0]||null;
  $("#archiveDateStatus").textContent=state.oldest?"Saved records from "+state.oldest+" onward":"No saved date coverage yet";
  $("#archiveOldest").disabled=!state.oldest;
