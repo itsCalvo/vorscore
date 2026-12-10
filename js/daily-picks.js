@@ -34,7 +34,7 @@ if(featured){
  set("heroLeague",[featured.country,featured.league].filter(Boolean).join(" · ")||"Football fixture");
  set("heroHome",featured.home_team);set("heroAway",featured.away_team);
  set("heroSelection",featured.label||featured.selection||featured.market_label||"Top model selection");
- set("heroConfidence",Number(featured.confidence).toFixed(1)+"%");
+ set("heroConfidence",(Number(featured.confidence)/10).toFixed(1)+"/10");
  set("heroKickoff",featured.kickoff_at?dateLabel(featured.kickoff_at)+" · "+timeLabel(featured.kickoff_at):"Kickoff TBC");
 }else{
  set("heroLeague","No qualified selection published");
