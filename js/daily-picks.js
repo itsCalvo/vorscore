@@ -1,22 +1,26 @@
 (() => {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pct=v=>Math.round(Number(v)*100)+"%";
 const dateLabel=v=>v?new Date(v).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi",weekday:"short",day:"numeric",month:"short"}):"Date TBC";
 const timeLabel=v=>v?new Date(v).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hour12:false})+" EAT":"Kickoff TBC";
-function renderPick(p){
-return '<article class="match-card"><div class="match-top"><span class="league-label">'+esc((p.country?p.country+" · ":"")+p.league)+'</span><span class="state-pill ready">'+esc(p.confidence)+'% confidence</span></div><div class="teams"><div class="team">'+esc(p.home_team)+'</div><div class="versus">VS</div><div class="team away">'+esc(p.away_team)+'</div></div><div class="kickoff">'+esc(dateLabel(p.kickoff_at))+' · '+esc(timeLabel(p.kickoff_at))+'</div><div class="market-block"><div class="market-head"><strong>'+esc(p.label)+'</strong><span class="model-tag">'+esc(p.model_version||p.model)+'</span></div><div class="prob-grid"><div class="prob highlight"><span>Model probability</span><b>'+esc(pct(p.probability))+'</b></div><div class="prob"><span>Market</span><b>'+esc(p.market)+'</b></div><div class="prob"><span>Data through</span><b style="font-size:12px">'+esc(p.model_data_through||"—")+'</b></div></div><div class="model-foot"><span>Computed: '+esc(p.model_computed_at?new Date(p.model_computed_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"}):"—")+' EAT</span>'+(p.provider_url?'<a class="match-link" href="'+esc(p.provider_url)+'" target="_blank" rel="noopener noreferrer">SOURCE ↗</a>':"")+'</div></div></article>';
+const statusMeta=s=>({won:["✓","Won","status-won"],lost:["✕","Lost","status-lost"],void:["—","Void","status-void"]}[s]||["●","Pending","status-pending"]);
+function renderGroup(g){
+const rows=g.picks.map(p=>{
+const [mark,label,cls]=statusMeta(p.result_status);
+return '<tr><td><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+" · ":"")+p.league)+' · '+esc(dateLabel(p.kickoff_at))+' '+esc(timeLabel(p.kickoff_at))+'</small></div></td><td><strong>'+esc(p.label)+'</strong><small>'+esc(p.model_version||p.model||"Model")+'</small></td><td class="confidence-cell">'+esc(p.confidence)+'%</td><td><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td>'+(p.provider_url?'<a class="match-link" href="'+esc(p.provider_url)+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'—')+'</td></tr>';
+}).join("");
+return '<section class="market-section"><div class="market-table-head"><div><p class="eyebrow">Market</p><h2>'+esc(g.label)+'</h2></div><span class="market-count">'+g.picks.length+' / 7 picks</span></div><div class="table-wrap"><table class="pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
 }
 function render(data){
 const stats=data.stats||{};
 $("#fixtureCount").textContent=stats.fixtures_today??0;
-$("#candidateCount").textContent=stats.qualifying_market_candidates??0;
+$("#candidateCount").textContent=stats.eligible_market_candidates??0;
 $("#pickCount").textContent=stats.selected??0;
-$("#feedStatus").textContent=data.feed?.latest_import?"Feed imported "+new Date(data.feed.latest_import).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT · "+(data.feed.stale?"STALE":"within freshness limit"):"Feed status unavailable";
+$("#feedStatus").textContent=data.feed?.latest_import?"Feed imported "+new Date(data.feed.latest_import).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT · "+(data.feed.stale?"STALE":"freshness gate passed"):"Feed status unavailable";
 $("#feedStatus").classList.toggle("feed-stale",!!data.feed?.stale);
 $("#boardMessage").textContent=data.message||"Daily selection status unavailable.";
 const groups=data.groups||[];
-$("#dailyGroups").innerHTML=groups.length?groups.map(g=>'<section><div class="section-head"><div><p class="eyebrow">Market group</p><h2>'+esc(g.label)+'</h2><p>'+g.picks.length+' qualifying selection'+(g.picks.length===1?"":"s")+'</p></div></div><div class="match-grid">'+g.picks.map(renderPick).join("")+'</div></section>').join(""):'<div class="empty-state"><strong>No qualifying picks to publish.</strong>The board will stay empty until the feed and model pass the quality rules. That is intentional.</div>';
+$("#dailyGroups").innerHTML=groups.length?groups.map(renderGroup).join(""):'<div class="empty-state"><strong>No valid picks to publish.</strong> The board will remain empty rather than inventing selections.</div>';
 }
 async function load(){
 if(!window.supabase||!SUPABASE_URL||!SUPABASE_ANON_KEY){$("#boardMessage").textContent="Supabase configuration unavailable.";return;}
