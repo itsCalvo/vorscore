@@ -40,7 +40,19 @@ if(featured){
  set("heroLeague","No qualified selection published");
  set("heroHome","—");set("heroAway","—");set("heroSelection","No top pick today");set("heroConfidence","—");set("heroKickoff","Check back after the next model refresh");
 }
-$("#dailyGroups").innerHTML=groups.length?groups.map(renderGroup).join(""):'<div class="empty-state"><strong>No valid picks to publish.</strong> The board will remain empty rather than inventing selections.</div>';
+const marketTabs=$("#marketTabs");
+const marketOrder=["straight-wins","over-1.5","under-1.5","btts","over-2.5","under-2.5","over-3.5","under-3.5"];
+const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)).filter(Boolean);
+const activeId=ordered.some(g=>g.id==="straight-wins")?"straight-wins":(ordered[0]?.id||"");
+marketTabs.innerHTML=ordered.map(g=>'<button class="market-tab'+(g.id===activeId?' active':'')+'" type="button" role="tab" aria-selected="'+(g.id===activeId)+'" data-market="'+esc(g.id)+'">'+esc(g.id==="straight-wins"?"Straight Wins (1X2)":g.label)+'</button>').join("");
+marketTabs.querySelectorAll(".market-tab").forEach(button=>button.addEventListener("click",()=>{
+ const selected=ordered.find(g=>g.id===button.dataset.market);
+ if(!selected)return;
+ marketTabs.querySelectorAll(".market-tab").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
+ $("#dailyGroups").innerHTML=renderGroup(selected);
+}));
+if(activeId)$("#dailyGroups").innerHTML=renderGroup(ordered.find(g=>g.id===activeId));
+else $("#dailyGroups").innerHTML='<div class="empty-state"><strong>No valid picks to publish.</strong> The board will remain empty rather than inventing selections.</div>';
 }
 async function load(){
 if(!window.supabase||!SUPABASE_URL||!SUPABASE_ANON_KEY){$("#boardMessage").textContent="Supabase configuration unavailable.";return;}
