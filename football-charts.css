@@ -283,3 +283,76 @@
 @media(max-width:1100px){.homepage-command-grid{grid-template-columns:minmax(0,1fr) 270px;gap:12px}.tactical-panel{padding:15px}}
 @media(max-width:850px){.homepage-command-grid{grid-template-columns:1fr}.tactical-panel{position:static;display:grid;grid-template-columns:1fr 1fr;gap:18px}.tactical-heading{grid-column:1/-1}.tactical-free{margin:0;padding:0;border:0}.tactical-premium{padding-left:16px;border-left:1px solid #ffffff17}}
 @media(max-width:560px){.tactical-panel{grid-template-columns:1fr}.tactical-heading{grid-column:auto}.tactical-premium{padding:14px 0 0;border-left:0;border-top:1px solid #ffffff17}}
+
+
+/* Mobile-first homepage refinement: preserve the picks, shorten the journey */
+@media(max-width:760px){
+  .app-shell{padding:12px 12px calc(22px + env(safe-area-inset-bottom))}
+  .top-nav{display:flex;flex-wrap:wrap;gap:10px;padding:4px 0 12px}
+  .brand{flex:1 0 auto}
+  .nav-status{font-size:10px}
+  .nav-links{order:3;display:flex;flex:1 0 100%;width:100%;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 0 5px}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{flex:0 0 auto;padding:9px 11px;border:1px solid #ffffff12;border-radius:999px;background:#ffffff06;font-size:11px;white-space:nowrap}
+  .nav-links a.active{border-color:#d7a64488;background:#d7a64416;color:#f2c66e}
+  .hero-sport{margin:12px 0 15px;padding:20px 15px;gap:4px}
+  .hero-sport h1{font-size:clamp(34px,10vw,43px);line-height:1.02}
+  .hero-sport .hero-copy{margin:10px 0 14px;font-size:12px;line-height:1.55}
+  .hero-trust{margin-top:15px;font-size:8px}
+  .hero-showcase{min-height:250px}
+  .featured-pick{margin:22px 0 10px;padding:13px}
+  .featured-league{margin-top:11px}
+  .featured-fixture{margin:9px 0 12px}
+  .featured-selection{padding:10px 0}
+  .featured-selection>div:first-child strong{font-size:15px}
+  .featured-confidence strong{font-size:25px}
+  .hero-sport-foot{bottom:0;font-size:7px}
+  .homepage-command-grid{display:flex;flex-direction:column;gap:12px;margin:12px 0 24px}
+  .homepage-command-grid .predictions-panel{order:1;width:100%}
+  .homepage-command-grid .tactical-panel{order:2;width:100%}
+  .predictions-panel{padding:13px;margin:0;border-radius:14px}
+  .predictions-intro{gap:9px;padding:2px 1px 12px}
+  .predictions-intro h2{font-size:24px}
+  .predictions-intro p:not(.eyebrow){font-size:11px;line-height:1.55}
+  .prediction-disclaimer{padding:9px 11px}
+  .prediction-disclaimer span{font-size:9px}
+  .market-tabs-wrap{margin:0 -2px}
+  .market-tabs{gap:6px;padding:0 2px 10px}
+  .market-tab{min-height:42px;padding:10px 12px;font-size:11px;touch-action:pan-x}
+  .prediction-updated{text-align:left;font-size:9px}
+  .active-market-content .market-table-head h2{font-size:17px}
+  .table-wrap{border-radius:10px}
+  .pick-table{min-width:610px}
+  .tactical-panel{position:static;display:block;padding:13px;border-radius:14px}
+  .tactical-heading h2{font-size:19px;margin:3px 0 5px}
+  .tactical-heading>p:last-child{font-size:10px}
+  .tactical-free{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0;padding:10px 0;border-top:1px solid #ffffff17;border-bottom:1px solid #ffffff17}
+  .tactical-label{grid-column:1/-1}
+  .tactical-product{min-width:0;gap:7px;padding:9px 7px}
+  .tactical-product-icon{width:29px;height:29px;flex-basis:29px;font-size:11px}
+  .tactical-product strong{font-size:11px}
+  .tactical-product small{font-size:8px}
+  .tactical-product>b{font-size:14px}
+  .tactical-premium{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;padding:0;border:0}
+  .tactical-premium .tactical-label,.tactical-premium h3,.tactical-premium p,.tactical-premium>small{grid-column:1/-1}
+  .tactical-premium h3{font-size:15px;margin:3px 0}
+  .tactical-premium p{font-size:9px;margin:0}
+  .tactical-premium-link{grid-column:1;padding:8px 0}
+  .tactical-cta{grid-column:2;grid-row:5;margin:0;padding:10px 11px;white-space:nowrap;font-size:9px}
+  .stats{margin:12px 0 20px}
+  .footer{margin-top:22px;padding-top:14px;font-size:9px}
+}
+@media(max-width:380px){
+  .app-shell{padding-left:9px;padding-right:9px}
+  .nav-status{display:none}
+  .hero-sport{padding:18px 13px}
+  .hero-showcase{min-height:230px}
+  .tactical-free{gap:5px}
+  .tactical-product{padding:8px 5px}
+  .tactical-product small{font-size:7px}
+  .tactical-cta{padding:9px 8px;font-size:8px}
+}
+@media(min-width:761px){
+  .homepage-command-grid{grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+  .tactical-panel{position:sticky;top:14px}
+}
