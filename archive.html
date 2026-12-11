@@ -1,45 +1,32 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07111d"><title>VorScore — Archive</title>
-<meta name="description" content="Browse VorScore historical fixtures, published predictions and verified performance by any date.">
+<meta name="theme-color" content="#07111d"><title>VorScore — Results Archive</title>
+<meta name="description" content="Verified results for VorScore predictions across eight markets.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="football-charts.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
-<body><div class="app-shell">
+</head><body><div class="app-shell">
 <header class="top-nav"><a class="brand" href="index.html"><span class="brand-mark">V</span>Vor<span>Score</span></a>
-<nav class="nav-links" aria-label="Main navigation"><a href="index.html">Today</a><a href="products.html">Accumulators</a><a class="active" href="archive.html">Archive</a><a href="blog.html">Analysis blog</a></nav><div class="nav-status"><span class="dot"></span>Historical record</div></header>
+<nav class="nav-links" aria-label="Main navigation"><a href="index.html">Today</a><a href="products.html">Accumulators</a><a class="active" href="archive.html">Results</a><a href="blog.html">Analysis blog</a></nav><div class="nav-status"><span class="dot"></span>Verified record</div></header>
 <main>
-<section class="hero archive-hero archive-hero-simple"><div><p class="eyebrow">VORSCORE · RECORDS</p><h1>Match <em>Archive</em></h1><p class="hero-copy">Browse fixtures, published predictions and results by date.</p></div></section>
-<section class="stats" aria-label="Verified prediction performance">
-<div class="stat"><div class="stat-label">Published picks</div><div class="stat-value" id="archiveTotal">—</div><div class="stat-sub">Immutable snapshots</div></div>
-<div class="stat"><div class="stat-label">Settled</div><div class="stat-value" id="archiveSettled">—</div><div class="stat-sub">Wins and losses only</div></div>
+<section class="hero archive-hero archive-hero-simple"><div><p class="eyebrow">VORSCORE · PERFORMANCE LEDGER</p><h1>Results <em>Archive</em></h1><p class="hero-copy">Only predictions published by VorScore. Eight markets. No unrelated fixtures.</p></div></section>
+<section class="stats" aria-label="Prediction performance">
+<div class="stat"><div class="stat-label">Published picks</div><div class="stat-value" id="archiveTotal">—</div><div class="stat-sub">Saved predictions</div></div>
+<div class="stat"><div class="stat-label">Settled</div><div class="stat-value" id="archiveSettled">—</div><div class="stat-sub">Won + lost + void</div></div>
 <div class="stat"><div class="stat-label">Wins</div><div class="stat-value" id="archiveWins">—</div><div class="stat-sub">Correct selections</div></div>
-<div class="stat"><div class="stat-label">Hit rate</div><div class="stat-value" id="archiveRate">—</div><div class="stat-sub">Wins ÷ settled picks</div></div>
+<div class="stat"><div class="stat-label">Hit rate</div><div class="stat-value" id="archiveRate">—</div><div class="stat-sub">Wins ÷ (wins + losses)</div></div>
 </section>
-<details class="archive-performance" id="performance"><summary><span><b>Performance breakdown</b><small>Verified results by market · published snapshots only</small></span><span class="archive-detail-toggle">View</span></summary><div class="table-wrap"><table class="pick-table"><thead><tr><th>Market</th><th>Settled</th><th>Wins</th><th>Losses</th><th>Hit rate</th></tr></thead><tbody id="archiveMarketStats"><tr><td colspan="5">Loading performance…</td></tr></tbody></table></div></details>
 <section class="archive-section">
-<div class="archive-section-head"><div><p class="eyebrow">DATE EXPLORER · EAT</p><h2>Choose a date</h2></div><div class="archive-date-count" id="archiveDateStatus">Loading date coverage…</div></div>
-<div class="archive-date-tools">
-<button class="archive-day-button" id="archivePrev" type="button" aria-label="Previous day">← Previous day</button>
-<label class="archive-date-label">Selected date<input id="archiveDate" type="date" aria-label="Choose archive date"></label>
-<button class="archive-day-button" id="archiveNext" type="button" aria-label="Next day">Next day →</button>
-</div>
-<div class="archive-shortcuts" aria-label="Date shortcuts">
-<button type="button" data-offset="0">Today</button><button type="button" data-offset="-1">Yesterday</button><button type="button" data-offset="-7">7 days ago</button><button type="button" id="archiveOldest">First saved date</button>
-</div>
-<div class="archive-selected-date"><div><span class="eyebrow">Archive date</span><h2 id="archiveDateHeading">—</h2></div><span id="archiveLoadStatus" class="archive-load-status">Loading…</span></div>
-<div class="archive-summary-grid">
-<div class="archive-mini-stat"><span>Fixtures</span><strong id="dayFixtureCount">—</strong></div>
-<div class="archive-mini-stat"><span>Published picks</span><strong id="dayPickCount">—</strong></div>
-</div>
-<section class="archive-panel archive-records-panel"><div class="archive-panel-head"><div><p class="eyebrow">MATCHES</p><h3>Fixtures &amp; final scores</h3></div></div><div id="archiveFixtures" class="archive-list"><div class="empty-state">Loading fixtures…</div></div></section>
-<section class="archive-panel archive-records-panel"><div class="archive-panel-head"><div><p class="eyebrow">PUBLISHED PICKS</p><h3>Predictions saved on VorScore</h3></div></div><div id="archivePicks" class="archive-list"><div class="empty-state">Loading predictions…</div></div></section>
-<details class="archive-legacy-panel"><summary><span><b>Older legacy records</b><small>Pre-snapshot predictions · kept separate from current performance</small></span><span class="archive-detail-toggle">Show</span></summary><section class="archive-panel"><div id="archiveLegacy" class="archive-list"><div class="empty-state">Loading legacy records…</div></div></section></details>
-<p class="archive-integrity-note" id="archiveIntegrityNote">Loading archive integrity details…</p>
+<div class="archive-section-head"><div><p class="eyebrow">DATE EXPLORER · EAT</p><h2>Daily results</h2></div><div class="archive-date-count" id="archiveDateStatus">Loading archive…</div></div>
+<div class="archive-date-tools"><button class="archive-day-button" id="archivePrev" type="button">← Previous day</button><label class="archive-date-label">Selected date<input id="archiveDate" type="date" aria-label="Choose results date"></label><button class="archive-day-button" id="archiveNext" type="button">Next day →</button></div>
+<div class="archive-shortcuts"><button type="button" data-offset="0">Today</button><button type="button" data-offset="-1">Yesterday</button><button type="button" data-offset="-7">7 days ago</button><button type="button" id="archiveOldest">First saved date</button></div>
+<div class="archive-selected-date"><div><span class="eyebrow">Publication date</span><h2 id="archiveDateHeading">—</h2></div><span id="archiveLoadStatus" class="archive-load-status">Loading…</span></div>
+<div class="archive-summary-grid"><div class="archive-mini-stat"><span>Published picks</span><strong id="dayPickCount">—</strong></div><div class="archive-mini-stat"><span>Settled</span><strong id="daySettledCount">—</strong></div></div>
+<div class="market-tabs-wrap"><div class="market-tabs" id="archiveMarketTabs" role="tablist" aria-label="Filter results by market"></div></div>
+<div id="archivePicks" class="archive-list" aria-live="polite"><div class="empty-state">Loading published picks…</div></div>
+<p class="archive-integrity-note" id="archiveIntegrityNote">Only immutable published picks are included. Pending means no verified final score has been imported yet.</p>
 </section>
 </main>
-<footer class="footer"><div>© <span id="year"></span> VorScore. Historical outcomes are not guarantees of future results.</div><div><a href="index.html">Daily picks</a> · <a href="matches.html">All fixtures</a> · <a href="#performance">Performance</a></div></footer>
-</div><script src="config.js"></script><script src="js/archive.js?v=1"></script><script>document.getElementById("year").textContent=new Date().getFullYear();</script></body></html>
+<footer class="footer"><div>© <span id="year"></span> VorScore. Historical outcomes are not guarantees of future results.</div><div><a href="index.html">Daily picks</a> · <a href="products.html">Accumulators</a></div></footer>
+</div><script src="config.js"></script><script src="js/archive.js?v=2"></script><script>document.getElementById("year").textContent=new Date().getFullYear();</script></body></html>
