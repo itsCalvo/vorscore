@@ -16,7 +16,7 @@ const meta=s=>({"won":["✓","Won","status-won"],"lost":["✕","Lost","status-lo
 const rate=(w,l)=>w+l?((w/(w+l))*100).toFixed(1)+"%":"—";
 const state={date:today(),oldest:null,market:"straight-wins",rows:[]};
 const FIELDS="id,prediction_date,fixture_slug,kickoff_at,league,country,home_team,away_team,market_key,selection,label,confidence,result_status,final_home_score,final_away_score";
-async function readAll(){let all=[],from=0;for(let i=0;i<30;i++){const {data,error}=await supabaseClient.from("daily_prediction_picks").select("prediction_date").order("prediction_date",{ascending:true}).range(from,from+999);if(error)throw error;const batch=data||[];all.push(...batch);if(batch.length<1000)break;from+=1000;}return all;}
+async function readAll(){let all=[],from=0;for(let i=0;i<30;i++){const {data,error}=await supabaseClient.from("daily_prediction_picks").select("prediction_date,kickoff_at").lte("kickoff_at",new Date().toISOString()).order("prediction_date",{ascending:true}).range(from,from+999);if(error)throw error;const batch=data||[];all.push(...batch);if(batch.length<1000)break;from+=1000;}return all;}
 function updateGlobal(rows){
  const w=rows.filter(x=>x.result_status==="won").length,l=rows.filter(x=>x.result_status==="lost").length,v=rows.filter(x=>x.result_status==="void").length;
  $("#archiveTotal").textContent=rows.length;$("#archiveSettled").textContent=w+l+v;$("#archiveWins").textContent=w;$("#archiveRate").textContent=rate(w,l);
@@ -37,7 +37,7 @@ function renderPicks(){
 async function loadDate(date){
  state.date=date;$("#archiveDate").value=date;$("#archiveDateHeading").textContent=pretty(date);$("#archiveLoadStatus").textContent="Loading…";$("#archivePicks").innerHTML='<div class="empty-state">Loading published picks…</div>';
  try{
-  const {data,error}=await supabaseClient.from("daily_prediction_picks").select(FIELDS).eq("prediction_date",date).order("kickoff_at",{ascending:true}).limit(1000);
+  const {data,error}=await supabaseClient.from("daily_prediction_picks").select(FIELDS).eq("prediction_date",date).lte("kickoff_at",new Date().toISOString()).order("kickoff_at",{ascending:true}).limit(1000);
   if(error)throw error;
   state.rows=data||[];
   const settled=state.rows.filter(x=>["won","lost","void"].includes(String(x.result_status).toLowerCase())).length;
@@ -47,7 +47,7 @@ async function loadDate(date){
  }catch(e){$("#archiveLoadStatus").textContent="Could not load";$("#archivePicks").innerHTML='<div class="archive-empty"><strong>Results unavailable.</strong><span>'+esc(e.message||e)+'</span></div>';}
 }
 function bind(){
- $("#archiveDate").addEventListener("change",e=>{if(e.target.value)loadDate(e.target.value);});
+ $("#archiveDate").addEventListener("change",e=>{if(e.target.value&&e.target.value<=today())loadDate(e.target.value);else e.target.value=today();});
  $("#archivePrev").addEventListener("click",()=>loadDate(shift(state.date,-1)));
  $("#archiveNext").addEventListener("click",()=>loadDate(shift(state.date,1)));
  document.querySelectorAll("[data-offset]").forEach(b=>b.addEventListener("click",()=>loadDate(shift(today(),Number(b.dataset.offset)))));
@@ -55,7 +55,7 @@ function bind(){
 }
 async function init(){
  if(!supabaseClient){$("#archiveLoadStatus").textContent="Database connection unavailable";return;}
- bind();$("#archiveDate").value=state.date;
+ bind();$("#archiveDate").max=today();$("#archiveDate").value=state.date;
  try{
   const rows=await readAll();const dates=rows.map(x=>x.prediction_date).filter(Boolean).sort();
   state.oldest=dates[0]||null;$("#archiveDateStatus").textContent=state.oldest?"Published records from "+state.oldest+" onward":"No published records yet";
