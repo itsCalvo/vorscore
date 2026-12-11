@@ -138,6 +138,44 @@
     #loginBox{ margin:40px auto; padding:24px 20px; }
     .row-actions{ flex-wrap:wrap; }
   }
+
+  /* Premium hybrid admin shell */
+  body{padding:24px;background:radial-gradient(ellipse at 12% 0%,#172943 0%,#091321 42%,#060b13 100%);}
+  #dash{max-width:none;width:100%;margin:0;padding-left:252px;}
+  .admin-sidebar{position:fixed;z-index:30;left:18px;top:18px;bottom:18px;width:214px;padding:20px 14px;border:1px solid rgba(255,255,255,.09);border-radius:18px;background:rgba(9,17,29,.94);backdrop-filter:blur(18px);display:flex;flex-direction:column;box-shadow:0 18px 60px rgba(0,0,0,.25);}
+  .brand-lockup{display:flex;align-items:center;gap:11px;padding:4px 7px 24px;border-bottom:1px solid var(--border);}
+  .brand-mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#ffd36c,#bd8121);color:#171006;display:grid;place-items:center;font-weight:900;font-size:16px;box-shadow:0 5px 18px rgba(240,180,60,.2);}
+  .brand-name{font-weight:850;letter-spacing:.12em;font-size:13px}.brand-caption{font-size:10px;color:var(--text-dim);margin-top:3px;letter-spacing:.12em;text-transform:uppercase}
+  .nav-caption{font-size:10px;color:#718096;letter-spacing:.16em;text-transform:uppercase;padding:22px 10px 9px}
+  .admin-nav{display:grid;gap:5px}.admin-nav a{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:10px;text-decoration:none;color:#aab7c8;font-size:13px;font-weight:650;border:1px solid transparent;transition:.18s}
+  .admin-nav a:hover,.admin-nav a.active{color:#fff;background:rgba(240,180,60,.1);border-color:rgba(240,180,60,.2)}
+  .admin-nav a.active{box-shadow:inset 3px 0 #f0b43c}.nav-icon{width:18px;text-align:center;color:#e7b64e;font-size:15px}
+  .sidebar-foot{margin-top:auto;padding:14px 10px 4px;border-top:1px solid var(--border);color:#8290a3;font-size:11px;line-height:1.6}
+  .topbar{align-items:flex-start;padding:9px 2px 20px;border-bottom:1px solid var(--border);gap:18px}
+  .topbar h1{font-size:25px;letter-spacing:-.04em;margin:0 0 6px}.topbar .sub{margin:0}
+  .topbar>div:last-child{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+  .panel{border-radius:17px;background:linear-gradient(145deg,rgba(17,29,46,.96),rgba(12,22,36,.96));border-color:rgba(255,255,255,.085);box-shadow:0 12px 34px rgba(0,0,0,.12);scroll-margin-top:22px}
+  .panel h2{font-size:16px;letter-spacing:-.015em}
+  .overview-panel{padding:22px;margin-top:22px}
+  .overview-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:800;margin-bottom:7px}
+  .overview-title{font-size:20px;font-weight:800;letter-spacing:-.035em}
+  .overview-note{font-size:12px;color:var(--text-dim);margin-top:5px}
+  .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .metric-card{padding:16px;border-radius:13px;background:rgba(255,255,255,.025);border:1px solid var(--border);min-width:0}
+  .metric-label{font-size:11px;color:var(--text-dim);font-weight:650}.metric-value{font-size:27px;font-weight:850;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}.metric-foot{font-size:10px;color:#718096;margin-top:5px}
+  .quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.quick-actions a{padding:9px 12px;border:1px solid var(--border);border-radius:9px;text-decoration:none;color:#dce5ef;font-size:12px;font-weight:700}.quick-actions a.primary{background:var(--gold);border-color:var(--gold);color:#1b1407}
+  .panel[id]{scroll-margin-top:20px}
+  .panel table{min-width:760px}.panel:has(table){overflow:hidden}.panel:has(table) .table-scroll{overflow-x:auto}
+  .panel input,.panel select,.panel textarea{background:rgba(4,10,18,.42);border-color:rgba(255,255,255,.11);border-radius:9px}
+  .panel label{font-weight:650;letter-spacing:.01em}
+  .btn-save,.btn-primary{border-radius:9px;box-shadow:0 5px 16px rgba(240,180,60,.12)}
+  .btn-cancel,.logout,.diagnostic-btn{border-radius:9px}
+  .admin-section-kicker{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:10px}
+  #livePicksPanel,#draftsPanel,#blogPanel{overflow:hidden}
+  @media(max-width:900px){#dash{padding-left:0}.admin-sidebar{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-bottom:18px;padding:12px}.brand-lockup{padding-bottom:12px}.nav-caption,.sidebar-foot{display:none}.admin-nav{display:flex;overflow-x:auto;padding-top:10px}.admin-nav a{white-space:nowrap;padding:9px 11px}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){body{padding:12px}#dash{padding:0}.topbar{display:block}.topbar>div:last-child{justify-content:flex-start;margin-top:14px}.metric-grid{gap:8px}.metric-card{padding:13px}.metric-value{font-size:23px}.overview-head{display:block}.panel{padding:17px;margin-bottom:14px}.admin-nav a{font-size:12px}.admin-nav a .nav-label{display:none}.admin-nav a{min-width:44px;justify-content:center}.nav-icon{width:auto}}
+
 </style>
 </head>
 <body>
@@ -155,6 +193,20 @@
 </div>
 
 <div class="wrap" id="dash">
+
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div class="brand-lockup"><div class="brand-mark">V</div><div><div class="brand-name">VORSCORE</div><div class="brand-caption">Control room</div></div></div>
+    <div class="nav-caption">Workspace</div>
+    <nav class="admin-nav">
+      <a href="#overviewPanel" class="active"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></a>
+      <a href="#matchPanel"><span class="nav-icon">＋</span><span class="nav-label">New prediction</span></a>
+      <a href="#livePicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></a>
+      <a href="#draftsPanel"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></a>
+      <a href="#featuredPickPanel"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></a>
+      <a href="#blogPanel"><span class="nav-icon">▧</span><span class="nav-label">Content studio</span></a>
+    </nav>
+    <div class="sidebar-foot">ADMIN CONSOLE<br><span style="color:#d3a94e">●</span> Secure workspace</div>
+  </aside>
   <div class="topbar">
     <div>
       <h1>VorScore <span class="gold">Admin</span></h1>
@@ -168,6 +220,18 @@
       <div id="dashboardDiagnostics"></div>
     </div>
   </div>
+
+
+  <section class="panel overview-panel" id="overviewPanel">
+    <div class="overview-head"><div><div class="eyebrow">Workspace overview</div><div class="overview-title">Good to see you. Here's the matchday picture.</div><div class="overview-note" id="overviewDate">Live operational snapshot · loading data</div></div><button class="diagnostic-btn" id="refreshOverviewBtn" type="button" style="margin:0;width:auto">↻ Refresh</button></div>
+    <div class="metric-grid">
+      <div class="metric-card"><div class="metric-label">Published picks · today</div><div class="metric-value" id="metricPublished">—</div><div class="metric-foot">Visible on the public site</div></div>
+      <div class="metric-card"><div class="metric-label">Draft predictions</div><div class="metric-value" id="metricDrafts">—</div><div class="metric-foot">Awaiting review or publishing</div></div>
+      <div class="metric-card"><div class="metric-label">Fixtures · today</div><div class="metric-value" id="metricFixtures">—</div><div class="metric-foot">Available in fixture database</div></div>
+      <div class="metric-card"><div class="metric-label">Unsettled picks</div><div class="metric-value" id="metricPending">—</div><div class="metric-foot">Published picks without verdict</div></div>
+    </div>
+    <div class="quick-actions"><a class="primary" href="#matchPanel">＋ Create prediction</a><a href="#draftsPanel">Review drafts</a><a href="#livePicksPanel">Manage published picks</a><a href="#blogPanel">Write an article</a></div>
+  </section>
 
   <div class="panel" id="featuredPickPanel">
     <h2>Homepage featured pick</h2>
@@ -472,12 +536,39 @@
     location.reload();
   };
 
+
+  async function loadOverviewStats(){
+    const date = todayDate();
+    const dateLabel = document.getElementById('overviewDate');
+    if(dateLabel) dateLabel.textContent = 'Live operational snapshot · ' + new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+    const set = (id,value) => { const el=document.getElementById(id); if(el) el.textContent = value == null ? '—' : String(value); };
+    try{
+      const [published,drafts,fixtures,pending] = await Promise.all([
+        supabaseClient.from('predictions').select('id',{count:'exact',head:true}).eq('fixture_date',date).neq('publication_status','draft'),
+        supabaseClient.from('predictions').select('id',{count:'exact',head:true}).eq('publication_status','draft'),
+        supabaseClient.from('fixtures').select('fixture_id',{count:'exact',head:true}).eq('fixture_date',date),
+        supabaseClient.from('predictions').select('id',{count:'exact',head:true}).neq('publication_status','draft').is('verdict',null)
+      ]);
+      if(published.error || drafts.error || fixtures.error || pending.error) throw (published.error || drafts.error || fixtures.error || pending.error);
+      set('metricPublished',published.count); set('metricDrafts',drafts.count); set('metricFixtures',fixtures.count); set('metricPending',pending.count);
+    }catch(error){
+      ['metricPublished','metricDrafts','metricFixtures','metricPending'].forEach(id=>set(id,'—'));
+      if(dateLabel) dateLabel.textContent = 'Statistics unavailable · ' + (error.message || 'Check database access');
+    }
+  }
+  document.getElementById('refreshOverviewBtn').addEventListener('click',loadOverviewStats);
+  document.querySelectorAll('.admin-nav a').forEach(link=>link.addEventListener('click',()=>{
+    document.querySelectorAll('.admin-nav a').forEach(item=>item.classList.remove('active'));
+    link.classList.add('active');
+  }));
+
   function showDash(){
     document.getElementById('loginBox').style.display = 'none';
     document.getElementById('dash').style.display = 'block';
     document.getElementById('livePicksDate').value = todayDate();
     loadLivePicks();
     loadDrafts();
+    loadOverviewStats();
     loadBlogPosts();
     loadFeaturedPickSettings();
     initializeFixtureAutocomplete();
