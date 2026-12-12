@@ -219,6 +219,20 @@
   #resultsRows small{display:block}
   @media(max-width:650px){.ops-bar-row{grid-template-columns:1fr auto}.ops-bar{grid-column:1/-1;grid-row:2}.ops-bulk>*{max-width:100%}}
 
+
+  .acc-preview-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:20px 0 14px}.acc-preview-head h3{margin:0 0 5px;font-size:18px}.acc-preview-head .blog-help{margin:0}.acc-preview-date{min-width:190px}.acc-preview-date label{margin-top:0}
+  .admin-acc-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .admin-acc-card{min-width:0;border:1px solid var(--border);border-radius:14px;background:linear-gradient(150deg,rgba(255,255,255,.045),rgba(255,255,255,.012));overflow:hidden}
+  .admin-acc-card-head{display:flex;justify-content:space-between;gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--border)}
+  .admin-acc-card-head .acc-kicker{font-size:10px;letter-spacing:.12em;color:var(--gold);font-weight:800}.admin-acc-card-head h4{margin:5px 0 3px;font-size:18px}.admin-acc-card-head p{margin:0;color:var(--text-dim);font-size:11px;line-height:1.5}
+  .admin-acc-target{text-align:right;white-space:nowrap;color:var(--text-dim);font-size:9px;letter-spacing:.1em}.admin-acc-target b{display:block;color:var(--gold);font-size:18px;margin-top:3px}
+  .admin-acc-body{padding:14px 16px}.admin-acc-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.admin-acc-summary strong{font-size:13px}.admin-acc-summary span,.admin-acc-meta{display:block;color:var(--text-dim);font-size:10px;margin-top:4px}.admin-acc-odds{text-align:right}.admin-acc-odds b{display:block;font-size:16px;color:var(--gold)}
+  .admin-acc-legs{width:100%;border-collapse:collapse;font-size:11px}.admin-acc-legs th{font-size:9px;text-transform:uppercase;padding:8px 5px}.admin-acc-legs td{padding:9px 5px}.admin-acc-legs td:first-child{min-width:130px}.admin-acc-legs small{display:block;color:var(--text-dim);font-size:9px;margin-top:4px}.admin-acc-legs .acc-confidence{text-align:center;white-space:nowrap}.admin-acc-status{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;white-space:nowrap}.admin-acc-status.won{color:var(--green)}.admin-acc-status.lost{color:var(--red)}.admin-acc-status.void{color:#aab4c1}.admin-acc-status.pending{color:var(--gold)}
+  .admin-acc-score{display:block;color:var(--text-dim);font-size:9px;margin-top:4px}.admin-acc-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;margin-top:10px;border-top:1px solid var(--border);font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em}.admin-acc-edit{font-size:11px;padding:6px 10px;background:transparent;border:1px solid var(--border);color:var(--text)}
+  .admin-acc-lock{padding:18px}.admin-acc-lock strong{display:block;font-size:15px}.admin-acc-lock span{display:block;color:var(--text-dim);font-size:11px;line-height:1.6;margin-top:7px}
+  .admin-acc-empty{padding:18px;text-align:center;color:var(--text-dim);font-size:12px;border:1px dashed var(--border);border-radius:10px}
+  @media(max-width:760px){.admin-acc-preview{grid-template-columns:1fr}.acc-preview-head{align-items:stretch;flex-direction:column}.acc-preview-date{max-width:260px}.admin-acc-card{overflow-x:auto}}
+
 </style>
 </head>
 <body>
@@ -320,6 +334,11 @@
 
   <div class="panel" id="accumulatorsPanel" data-admin-view="accumulators">
     <div class="overview-head"><div><div class="eyebrow">Free and VIP products</div><h2 style="margin:0">Accumulators</h2><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div><button class="today-btn" id="accRefresh" type="button">Refresh</button></div>
+
+    <div class="acc-preview-head"><div><p class="eyebrow">PUBLIC SITE PREVIEW</p><h3>Strategy desk · product cards</h3><p class="blog-help">This preview uses the same published accumulator records and fallback selection logic as products.html.</p></div><div class="acc-preview-date"><label for="accPreviewDate">Preview date (Kenya time)</label><input id="accPreviewDate" type="date"></div></div>
+    <div id="accPublicPreview" class="admin-acc-preview"><div class="empty-state">Loading the public product cards…</div></div>
+    <div id="accPreviewStatus" class="blog-help" aria-live="polite"></div>
+    <div class="overview-head" style="margin-top:26px"><div><div class="eyebrow">CONTENT RECORDS</div><h3 style="margin:0">All accumulator records</h3><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div></div>
     <div class="table-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Audience</th><th>Publication</th><th>Result</th><th>Odds / target</th><th></th></tr></thead><tbody id="accRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
     <div class="panel" id="accumulatorEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
       <h2 id="accEditorTitle">Create accumulator</h2>
@@ -457,7 +476,7 @@
 
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
-<script src="js/admin-public-content.js?v=1"></script>
+<script src="js/admin-public-content.js?v=2"></script>
 <script src="js/admin-operations.js?v=1"></script>
 <script>
   let editingId = null;
