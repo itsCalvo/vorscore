@@ -60,9 +60,17 @@
       $('publicMarketTabs').querySelectorAll('.market-tab').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
       $('publicPickBoard').innerHTML=renderPublicMarket(selected);bindPublicPickEdits();
     }));
-    const hero=state.picks.slice().sort((a,b)=>Number(b.confidence)-Number(a.confidence)||Number(b.probability||0)-Number(a.probability||0))[0];
+    let hero=state.picks.slice().sort((a,b)=>Number(b.confidence)-Number(a.confidence)||Number(b.probability||0)-Number(a.probability||0))[0];
+    let heroMode='MODEL RANKED';
+    try{
+      const {data:override}=await supabaseClient.from('homepage_featured_pick').select('pick_id,prediction_date').eq('id',1).maybeSingle();
+      if(override?.pick_id&&override.prediction_date===data.date){
+        const selected=state.picks.find(p=>p.id===override.pick_id);
+        if(selected){hero=selected;heroMode='ADMIN SELECTED';}
+      }
+    }catch(_){}
     if(hero){
-      $('publicFeaturedPreview').innerHTML='<div class="admin-featured-kicker">PUBLIC HOMEPAGE · TOP PICK</div><div class="admin-featured-fixture"><strong>'+esc(hero.home_team)+'</strong><span>VS</span><strong>'+esc(hero.away_team)+'</strong></div><div class="admin-featured-meta">'+esc(hero.country||'')+' · '+esc(hero.league||'')+' · '+esc(hero.label)+' · '+esc(hero.confidence)+'% confidence</div>';
+      $('publicFeaturedPreview').innerHTML='<div class="admin-featured-kicker">PUBLIC HOMEPAGE · TOP PICK · '+esc(heroMode)+'</div><div class="admin-featured-fixture"><strong>'+esc(hero.home_team)+'</strong><span>VS</span><strong>'+esc(hero.away_team)+'</strong></div><div class="admin-featured-meta">'+esc(hero.country||'')+' · '+esc(hero.league||'')+' · '+esc(hero.label)+' · '+esc(hero.confidence)+'% confidence</div>';
     }else{$('publicFeaturedPreview').innerHTML='<div class="empty-state">No qualified public pick is available today.</div>';}
     const first=ordered.find(g=>g.id==='straight-wins');
     $('publicPickBoard').innerHTML=renderPublicMarket(first);bindPublicPickEdits();
@@ -75,10 +83,12 @@
     const homeScore=$('pickHomeScore').value===''?null:Number($('pickHomeScore').value);
     const awayScore=$('pickAwayScore').value===''?null:Number($('pickAwayScore').value);
     if((homeScore===null)!==(awayScore===null)){status('publicPickStatus','Enter both scores, or leave both blank.');return;}
+    const marketKey=$('pickMarket').value;
+    const marketName=marketKey==='straight-wins'?'1X2':marketKey==='btts'?'BTTS':'GOALS';
     const payload={
       home_team:$('pickHome').value.trim(),away_team:$('pickAway').value.trim(),
       league:$('pickLeague').value.trim()||null,kickoff_at:isoFromLocal($('pickKickoff').value),
-      market_key:$('pickMarket').value,selection:$('pickSelection').value.trim(),
+      market_key:marketKey,market:marketName,selection:$('pickSelection').value.trim(),
       label:$('pickLabel').value.trim(),confidence,probability:confidence/100,
       result_status:result,final_home_score:homeScore,final_away_score:awayScore,
       settled_at:result==='pending'?null:new Date().toISOString()
