@@ -130,7 +130,7 @@
     const content={enabled:$('announcementEnabled').checked,title:$('announcementTitle').value.trim(),body:$('announcementBody').value.trim(),url:$('announcementUrl').value.trim(),button:$('announcementButton').value.trim()};
     const {data:{user}}=await supabaseClient.auth.getUser();
     const {error}=await supabaseClient.from('site_content').upsert({content_key:'announcement',content,is_published:content.enabled,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'content_key'});
-    msg('announcementMsg',error?'Save failed: '+error.message:'Announcement saved. Public display activates after the announcement renderer is installed.',!error);
+    msg('announcementMsg',error?'Save failed: '+error.message:'Announcement saved. It will display across public pages when enabled.',!error);
   }
   async function runOpsAlerts(){
     const checks=[];
