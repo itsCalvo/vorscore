@@ -174,7 +174,28 @@
   .admin-section-kicker{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:10px}
   #livePicksPanel,#draftsPanel,#blogPanel{overflow:hidden}
   @media(max-width:900px){#dash{padding-left:0}.admin-sidebar{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-bottom:18px;padding:12px}.brand-lockup{padding-bottom:12px}.nav-caption,.sidebar-foot{display:none}.admin-nav{display:flex;overflow-x:auto;padding-top:10px}.admin-nav button{white-space:nowrap;padding:9px 11px;width:auto}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:560px){body{padding:12px}#dash{padding:0}.topbar{display:block}.topbar>div:last-child{justify-content:flex-start;margin-top:14px}.metric-grid{gap:8px}.metric-card{padding:13px}.metric-value{font-size:23px}.overview-head{display:block}.panel{padding:17px;margin-bottom:14px}.admin-nav button{font-size:12px}.admin-nav button .nav-label{display:none}.admin-nav button{min-width:44px;justify-content:center}.nav-icon{width:auto}}
+  @media(max-width:560px){
+    body{padding:10px}
+    #dash{padding:0}
+    .topbar{display:block}
+    .topbar>div:last-child{justify-content:flex-start;margin-top:12px}
+    .metric-grid{gap:8px}
+    .metric-card{padding:13px}
+    .metric-value{font-size:23px}
+    .overview-head{display:block}
+    .panel{padding:16px;margin-bottom:13px}
+    .admin-sidebar{padding:14px 12px;margin:0 0 14px;border-radius:17px;background:linear-gradient(155deg,rgba(18,31,49,.98),rgba(9,17,29,.98));border:1px solid rgba(240,180,60,.16);box-shadow:0 12px 32px rgba(0,0,0,.2)}
+    .brand-lockup{padding:2px 5px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .admin-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:10px 0 2px;max-height: min(46vh,390px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(240,180,60,.45) transparent}
+    .admin-nav button{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;min-height:44px;padding:7px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:#aebbd0;text-align:left;font-size:12px;font-weight:650;white-space:normal;transition:background .18s ease,border-color .18s ease,color .18s ease}
+    .admin-nav button .nav-label{display:block;min-width:0;flex:1;line-height:1.25}
+    .admin-nav button .nav-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:1px solid rgba(240,180,60,.17);border-radius:9px;background:rgba(240,180,60,.07);color:#f0c56c;font-size:15px;line-height:1}
+    .admin-nav button.active{color:#fff;background:linear-gradient(90deg,rgba(240,180,60,.16),rgba(240,180,60,.055));border-color:rgba(240,180,60,.24);box-shadow:inset 3px 0 #f0b43c}
+    .admin-nav button.active .nav-icon{background:rgba(240,180,60,.18);border-color:rgba(240,180,60,.42);color:#ffd982}
+    .admin-nav button:hover{color:#fff;background:rgba(255,255,255,.045)}
+    .admin-nav button:focus-visible{outline:2px solid #f0b43c;outline-offset:2px}
+    .sidebar-foot{display:none}
+  }
 
 
   .admin-public-featured{margin:16px 0;padding:18px 20px;border:1px solid rgba(211,169,78,.28);border-radius:16px;background:linear-gradient(115deg,rgba(211,169,78,.10),rgba(255,255,255,.025));}
