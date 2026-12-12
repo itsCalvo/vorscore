@@ -256,6 +256,27 @@
     $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';
     await renderAccumulatorPreview();
   }
+  function validateAccumulatorForPublish(payload){
+    const issues=[];
+    const vip=['vip_doubles','vip_rollover'].includes(payload.product_key);
+    if(payload.audience!==(vip?'vip':'free'))issues.push('Audience must match the selected product (VIP or free).');
+    if(!Array.isArray(payload.selections)||payload.selections.length<2||payload.selections.length>10)issues.push('A published accumulator needs 2–10 selections.');
+    if(!Number.isFinite(Number(payload.combined_odds))||Number(payload.combined_odds)<=1)issues.push('Enter valid combined odds greater than 1 before publishing.');
+    const seen=new Set();
+    (payload.selections||[]).forEach((leg,index)=>{
+      const label='Selection '+(index+1);
+      if(!String(leg.home_team||'').trim()||!String(leg.away_team||'').trim())issues.push(label+': both teams are required.');
+      if(!String(leg.selection||leg.label||'').trim())issues.push(label+': a prediction/selection is required.');
+      const kickoff=leg.kickoff_at||leg.kickoff_time;
+      if(!kickoff||!Number.isFinite(Date.parse(kickoff)))issues.push(label+': a valid kickoff timestamp is required.');
+      if(leg.confidence!==undefined&&leg.confidence!==null&&(!Number.isFinite(Number(leg.confidence))||Number(leg.confidence)<0||Number(leg.confidence)>100))issues.push(label+': confidence must be between 0 and 100.');
+      const key=leg.fixture_id!=null?'fixture:'+leg.fixture_id:leg.match_id!=null?'match:'+leg.match_id:'teams:'+String(leg.home_team||'').trim().toLowerCase()+'|'+String(leg.away_team||'').trim().toLowerCase();
+      if(seen.has(key))issues.push(label+': duplicate fixture in this accumulator.');
+      seen.add(key);
+    });
+    if(payload.publication_status==='settled'&&payload.result_status==='pending')issues.push('A settled accumulator must have a Won, Lost or Void result.');
+    return issues;
+  }
   $('accProduct').addEventListener('change',()=>{if(!state.editingAccumulatorId)$('accTitle').value=products[$('accProduct').value]||$('accProduct').value;});
   $('accSaveBtn').addEventListener('click',async()=>{
     let selections;
@@ -268,12 +289,22 @@
     const publication=$('accPublication').value;
     const payload={prediction_date:$('accDate').value,product_key:$('accProduct').value,audience:$('accAudience').value,title:$('accTitle').value.trim(),selections,combined_odds:odds,target_odds:target,publication_status:publication,result_status:$('accResult').value,notes:$('accNotes').value.trim()||null,published_at:publication==='draft'?null:new Date().toISOString(),settled_at:$('accResult').value==='pending'?null:new Date().toISOString()};
     if(!payload.title||!payload.prediction_date){status('accStatus','Date and title are required.');return;}
-    const request=state.editingAccumulatorId
-      ?supabaseClient.from('daily_accumulators').update(payload).eq('id',state.editingAccumulatorId)
-      :supabaseClient.from('daily_accumulators').insert(payload);
-    const {error}=await request;
-    if(error){status('accStatus','Save failed: '+error.message);return;}
-    status('accStatus','Accumulator saved.',true);resetAccumulatorForm();await loadAccumulators();
+    if(publication!=='draft'){
+      const issues=validateAccumulatorForPublish(payload);
+      if(issues.length){status('accStatus','Publishing blocked: '+issues.join(' '));return;}
+      if(!confirm('This will publish/update '+payload.title+' on the public product page. Confirm every leg, kickoff, selection and combined odds.'))return;
+    }
+    const button=$('accSaveBtn');button.disabled=true;button.textContent=publication==='draft'?'Saving draft…':'Publishing verified slip…';
+    try{
+      const request=state.editingAccumulatorId
+        ?supabaseClient.from('daily_accumulators').update(payload).eq('id',state.editingAccumulatorId)
+        :supabaseClient.from('daily_accumulators').insert(payload);
+      const {error}=await request;
+      if(error)throw error;
+      status('accStatus',publication==='draft'?'Accumulator draft saved.':'Accumulator published after validation.',true);
+      resetAccumulatorForm();await loadAccumulators();
+    }catch(error){status('accStatus','Save failed: '+(error.message||error));}
+    finally{button.disabled=false;button.textContent=state.editingAccumulatorId?'Update accumulator':'Save accumulator';}
   });
   $('accDeleteBtn').addEventListener('click',async()=>{
     if(!state.editingAccumulatorId||!confirm('Delete this accumulator? This cannot be undone.'))return;
