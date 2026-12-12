@@ -113,7 +113,7 @@
     const normal=v=>String(v||'').trim().toLowerCase().replace(/\\s+/g,' ');
     const day=value=>{const stamp=Date.parse(value||'');return Number.isFinite(stamp)?new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(stamp)):'';};
     const kickoffDay=day(payload.kickoff_at);
-    const duplicate=state.picks.find(p=>p.id!==id&&p.market_key===payload.market_key&&normal(p.home_team)===normal(payload.home_team)&&normal(p.away_team)===normal(p.away_team)&&day(p.kickoff_at)===kickoffDay);
+    const duplicate=state.picks.find(p=>p.id!==id&&p.market_key===payload.market_key&&normal(p.home_team)===normal(payload.home_team)&&normal(p.away_team)===normal(payload.away_team)&&day(p.kickoff_at)===kickoffDay);
     if(duplicate)issues.push('This fixture already has a selection in '+(marketLabels[payload.market_key]||payload.market_key)+'.');
     return issues;
   }
