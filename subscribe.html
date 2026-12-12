@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>VorScore Tips — Subscribe</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <meta name="description" content="Subscribe to VorScore Tips for full access to bankers, slips, and locked predictions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,9 +71,9 @@
 
     <section class="hero-copy" aria-labelledby="subscribeTitle">
       <div class="hero-inner">
-        <p class="hero-kicker">Premium picks</p>
+        <p class="hero-kicker" id="subscribeKicker">Premium picks</p>
         <h2 id="subscribeTitle">Unlock every banker &amp; slip.</h2>
-        <p>Get full access to locked tips, daily bankers, and the slip of the day — delivered before kickoff in East Africa Time.</p>
+        <p id="subscribeBody">Get full access to locked tips, daily bankers, and the slip of the day — delivered before kickoff in East Africa Time.</p>
         <a class="hero-cta" href="mailto:hello@vorscore.com?subject=VorScore%20Tips%20Subscription">Get started <span aria-hidden="true">→</span></a>
       </div>
     </section>
@@ -80,17 +81,17 @@
     <div class="stat-cards">
       <div class="stat-card bankers">
         <div class="stat-icon">🏦</div>
-        <div class="stat-label">Bankers</div>
-        <div class="stat-value">Daily</div>
+        <div class="stat-label" id="bankersLabel">Bankers</div>
+        <div class="stat-value" id="bankersValue">Daily</div>
       </div>
       <div class="stat-card upcoming">
         <div class="stat-icon">🎯</div>
-        <div class="stat-label">Slip of the Day</div>
-        <div class="stat-value">Curated</div>
+        <div class="stat-label" id="slipLabel">Slip of the Day</div>
+        <div class="stat-value" id="slipValue">Curated</div>
       </div>
       <div class="stat-card success">
         <div class="stat-icon">📊</div>
-        <div class="stat-label">Archive</div>
+        <div class="stat-label" id="archiveLabel">Archive</div>
         <div class="stat-value"><a href="archive.html" style="color:inherit;text-decoration:none;">View →</a></div>
       </div>
     </div>
@@ -117,6 +118,6 @@
   </a>
 </nav>
 
-<script src="js/shell.js"></script>
+<script src="config.js"></script><script src="js/site-content.js?v=1"></script><script src="js/shell.js"></script>
 </body>
 </html>
