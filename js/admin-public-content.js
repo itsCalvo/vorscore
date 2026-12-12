@@ -110,7 +110,7 @@
     if(!payload.kickoff_at||!Number.isFinite(Date.parse(payload.kickoff_at)))issues.push('A valid kickoff date and time is required.');
     if(!Number.isFinite(payload.confidence)||payload.confidence<0||payload.confidence>100)issues.push('Confidence must be between 0 and 100.');
     if(!marketOrder.includes(payload.market_key))issues.push('Choose a valid public market.');
-    const normal=v=>String(v||'').trim().toLowerCase().replace(/\\s+/g,' ');
+    const normal=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
     const day=value=>{const stamp=Date.parse(value||'');return Number.isFinite(stamp)?new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(stamp)):'';};
     const kickoffDay=day(payload.kickoff_at);
     const duplicate=state.picks.find(p=>p.id!==id&&p.market_key===payload.market_key&&normal(p.home_team)===normal(payload.home_team)&&normal(p.away_team)===normal(payload.away_team)&&day(p.kickoff_at)===kickoffDay);
