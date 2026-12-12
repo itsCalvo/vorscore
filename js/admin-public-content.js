@@ -126,6 +126,82 @@
     $('accSaveBtn').textContent='Update accumulator';$('accDeleteBtn').style.display='inline-block';
     $('accumulatorEditor').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  function accumulatorStatus(status){
+    return ({won:['✓','Won','won'],lost:['✕','Lost','lost'],void:['—','Void','void']}[String(status||'').toLowerCase()]||['●','Pending','pending']);
+  }
+  function accumulatorDateLabel(value){
+    return value?new Date(value).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',weekday:'short',day:'numeric',month:'short'}):'Date TBC';
+  }
+  function accumulatorTimeLabel(value){
+    return value?new Date(value).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})+' EAT':'Kickoff TBC';
+  }
+  function renderAccumulatorLegs(legs){
+    return (legs||[]).map(leg=>{
+      const [mark,label,cls]=accumulatorStatus(leg.result_status);
+      const meta=[leg.country,leg.league].filter(Boolean).join(' · ');
+      const kickoff=leg.kickoff_at||leg.kickoff_time;
+      const selection=leg.selection||leg.label||'Selection';
+      const market=leg.market_label||leg.market||'';
+      const hasScore=leg.final_home_score!==null&&leg.final_home_score!==undefined&&leg.final_away_score!==null&&leg.final_away_score!==undefined;
+      return '<tr><td><strong>'+esc(leg.home_team||'Home')+' <span style="color:var(--text-dim)">vs</span> '+esc(leg.away_team||'Away')+'</strong><small>'+esc(meta?meta+' · ':'')+esc(accumulatorDateLabel(kickoff))+' · '+esc(accumulatorTimeLabel(kickoff))+'</small></td><td><strong>'+esc(selection)+'</strong>'+(market?'<small>'+esc(market)+'</small>':'')+'</td><td class="acc-confidence">'+(leg.confidence!==undefined&&leg.confidence!==null?(Number(leg.confidence)/10).toFixed(1)+'/10':'—')+'</td><td><span class="admin-acc-status '+cls+'">'+mark+' '+label+'</span>'+(hasScore?'<small class="admin-acc-score">FT '+esc(leg.final_home_score)+'–'+esc(leg.final_away_score)+'</small>':'')+'</td></tr>';
+    }).join('');
+  }
+  function renderSavedAccumulator(row){
+    const legs=Array.isArray(row.selections)?row.selections:[];
+    const rows=renderAccumulatorLegs(legs);
+    const target=row.target_odds?Number(row.target_odds).toFixed(2):'—';
+    const odds=row.combined_odds?Number(row.combined_odds).toFixed(2):'Odds pending';
+    const result=String(row.result_status||'pending').toUpperCase();
+    return '<div class="admin-acc-summary"><div><strong>'+esc(row.title||products[row.product_key]||row.product_key)+' · '+esc(row.prediction_date)+'</strong><span>'+esc(row.publication_status||'draft').toUpperCase()+' COMBINATION · '+esc(result)+'</span></div><div class="admin-acc-odds"><span>COMBINED ODDS</span><b>'+esc(odds)+'</b><span>Target '+esc(target)+'</span></div></div>'+
+      (rows?'<div class="table-scroll"><table class="admin-acc-legs"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="admin-acc-empty">No selections have been recorded for this slip.</div>')+
+      '<div class="admin-acc-foot"><span>'+esc(result)+'</span><button type="button" class="admin-acc-edit" data-edit-acc-preview="'+esc(row.id)+'">Edit this slip</button></div>';
+  }
+  function accumulatorFixtureKey(p){
+    if(p.fixture_id!=null)return 'fixture:'+String(p.fixture_id);
+    if(p.match_id!=null)return 'match:'+String(p.match_id);
+    return 'teams:'+[p.home_team,p.away_team,p.kickoff_at||p.kickoff_time||''].map(v=>String(v||'').trim().toLowerCase()).join('|');
+  }
+  function deriveAdminCombination(groups,rank){
+    const byFixture=new Map();
+    for(const group of (groups||[])){
+      const pick=(group.picks||[])[rank-1];if(!pick)continue;
+      const candidate={...pick,market_label:group.label||group.id||'Market'};
+      const key=accumulatorFixtureKey(candidate),previous=byFixture.get(key);
+      if(!previous||Number(candidate.confidence||0)>Number(previous.confidence||0))byFixture.set(key,candidate);
+    }
+    return [...byFixture.values()];
+  }
+  function renderSuggestedAccumulator(title,legs){
+    if(!legs.length)return '<div class="admin-acc-empty"><strong>No suggested combination yet.</strong><br>Not enough public selections are available for this preview date.</div>';
+    return '<div class="admin-acc-summary"><div><strong>'+esc(title)+' · Suggested combination</strong><span>PREVIEW · NOT PUBLISHED</span></div><div class="admin-acc-odds"><span>COMBINED ODDS</span><b>Pending</b></div></div><div class="table-scroll"><table class="admin-acc-legs"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th></tr></thead><tbody>'+renderAccumulatorLegs(legs)+'</tbody></table></div><div class="admin-acc-foot"><span>PREVIEW · NOT PUBLISHED</span><span>Model-ranked</span></div>';
+  }
+  async function renderAccumulatorPreview(){
+    const date=$('accPreviewDate').value||today();
+    const cards=[];
+    let publicGroups=[];
+    if(date===today()){
+      try{
+        const response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'});
+        const data=await response.json();if(response.ok&&data.ok)publicGroups=data.groups||[];
+      }catch(_){}
+    }
+    const productDefs=[
+      {key:'high_five',title:'Odds Five',target:'5.00',number:'01',rank:3,desc:'A daily multi-market combination, presented with its published selections and tracked outcome.'},
+      {key:'super_10',title:'Odds Ten',target:'10.00',number:'02',rank:5,desc:'A broader daily combination, presented with its published selections and tracked outcome.'}
+    ];
+    for(const def of productDefs){
+      const row=state.accumulators.find(x=>x.prediction_date===date&&x.product_key===def.key&&['published','settled'].includes(x.publication_status));
+      const draft=state.accumulators.find(x=>x.prediction_date===date&&x.product_key===def.key&&x.publication_status==='draft');
+      const fallback=deriveAdminCombination(publicGroups,def.rank);
+      const content=row?renderSavedAccumulator(row):renderSuggestedAccumulator(def.title,fallback);
+      cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">FREE · DAILY</span><h4>'+esc(def.title)+'</h4><p>'+esc(def.desc)+'</p></div><div class="admin-acc-target">TARGET<b>'+def.target+'</b></div></div><div class="admin-acc-body">'+content+(draft&&!row?'<div class="admin-acc-empty" style="margin-top:10px">A draft exists for this date but is not visible on the public site.</div>':'')+'</div></article>');
+    }
+    cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">MEMBERS · VIP</span><h4>Odds 2</h4><p>A focused premium selection built around a lower combined-odds target. Access is limited to authorised VIP members.</p></div><div class="admin-acc-target">TARGET<b>2.00</b></div></div><div class="admin-acc-lock"><strong>Members’ selection</strong><span>Published through the private VorScore members’ channel.</span></div><div class="admin-acc-foot" style="margin:0 16px 14px"><span>PRIVATE ACCESS · VIP</span><span>'+state.accumulators.filter(x=>x.product_key==='vip_doubles').length+' saved records</span></div></article>');
+    cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">MEMBERS · VIP</span><h4>Rollover</h4><p>A sequential selection strategy with each step and outcome recorded. Previous results remain part of the record.</p></div><div class="admin-acc-target">TARGET<b>TRACKED SERIES</b></div></div><div class="admin-acc-lock"><strong>Members’ series</strong><span>Follow the active series and its recorded history in the private VorScore channel.</span></div><div class="admin-acc-foot" style="margin:0 16px 14px"><span>SEQUENTIAL TRACKING · VIP</span><span>'+state.accumulators.filter(x=>x.product_key==='vip_rollover').length+' saved records</span></div></article>');
+    $('accPublicPreview').innerHTML=cards.join('');
+    $('accPublicPreview').querySelectorAll('[data-edit-acc-preview]').forEach(button=>button.addEventListener('click',()=>editAccumulator(button.dataset.editAccPreview)));
+    $('accPreviewStatus').textContent=date===today()?'Live date preview: published records are shown exactly as the public Strategy Desk sees them; if none exists, the model-ranked suggestion is shown as an unpublished preview.':'Historical preview: only saved published/settled slips are shown; the public model fallback is available for today only.';
+  }
   async function loadAccumulators(){
     $('accRows').innerHTML='<tr><td colspan="7">Loading…</td></tr>';
     const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).limit(100);
@@ -134,6 +210,7 @@
     $('accRows').innerHTML=state.accumulators.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button></td></tr>').join('')||'<tr><td colspan="7">No accumulators yet.</td></tr>';
     $('accRows').querySelectorAll('[data-edit-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.editAcc)));
     $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';
+    await renderAccumulatorPreview();
   }
   $('accProduct').addEventListener('change',()=>{if(!state.editingAccumulatorId)$('accTitle').value=products[$('accProduct').value]||$('accProduct').value;});
   $('accSaveBtn').addEventListener('click',async()=>{
@@ -162,6 +239,7 @@
   });
   $('accCancelBtn').addEventListener('click',resetAccumulatorForm);
   $('accRefresh').addEventListener('click',loadAccumulators);
+  $('accPreviewDate').value=today();$('accPreviewDate').addEventListener('change',renderAccumulatorPreview);
 
   const originalShowDash=window.showDash;
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('dash')?.style.display==='block'){loadPublicPicks();loadAccumulators();}});
