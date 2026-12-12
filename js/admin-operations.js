@@ -104,9 +104,17 @@
     $('auditRows').innerHTML=(data||[]).map(r=>{const changed=r.action==='UPDATE'?Object.keys(r.new_data||{}).filter(k=>JSON.stringify(r.new_data?.[k])!==JSON.stringify(r.old_data?.[k])&&k!=='updated_at').slice(0,5).join(', '):r.action==='INSERT'?'Record created':'Record deleted';return '<tr><td>'+esc(dt(r.created_at))+'</td><td>'+esc(r.table_name)+'</td><td>'+esc(r.action)+'</td><td>'+esc(r.record_id||'—')+'</td><td>'+esc(changed)+'</td></tr>';}).join('')||'<tr><td colspan="5">No recorded admin changes yet.</td></tr>';
   }
   async function loadSiteContent(){
-    const {data,error}=await supabaseClient.from('site_content').select('content,is_published').eq('content_key','subscribe_page').maybeSingle();
+    const [{data,error},{data:announcement,error:announcementError}]=await Promise.all([
+      supabaseClient.from('site_content').select('content,is_published').eq('content_key','subscribe_page').maybeSingle(),
+      supabaseClient.from('site_content').select('content,is_published').eq('content_key','announcement').maybeSingle()
+    ]);
     if(error){msg('siteContentMsg','Page content table unavailable: '+error.message);return;}
     const c=data?.content||{};
+    const notice=announcement?.content||{};
+    $('announcementTitle').value=notice.title||'';$('announcementBody').value=notice.body||'';
+    $('announcementUrl').value=notice.url||'';$('announcementButton').value=notice.button||'';
+    $('announcementEnabled').checked=!!announcement?.is_published&&!!notice.enabled;
+    if(announcementError)msg('announcementMsg','Could not load announcement: '+announcementError.message);
     ['hero_kicker','hero_title','hero_body','cta_label','cta_url','bankers_label','bankers_value','slip_label','slip_value','archive_label','contact_email'].forEach(k=>{if($(k))$(k).value=c[k]||'';});
     $('siteContentPublished').checked=!!data?.is_published;
     msg('siteContentMsg',data?'Loaded saved subscription page content.':'No saved content yet. Current hardcoded public copy remains active.',true);
