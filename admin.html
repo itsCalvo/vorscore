@@ -199,7 +199,7 @@
     <div class="nav-caption">Workspace</div>
     <nav class="admin-nav">
       <a href="#overviewPanel" class="active"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></a>
-      <a href="#matchPanel"><span class="nav-icon">＋</span><span class="nav-label">New prediction</span></a>
+      <a href="#matchPanel"><span class="nav-icon">＋</span><span class="nav-label">Manual fixture picks</span></a>
       <a href="#livePicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></a>
       <a href="#draftsPanel"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></a>
       <a href="#featuredPickPanel"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></a>
@@ -232,7 +232,7 @@
       <div class="metric-card"><div class="metric-label">Fixtures · today</div><div class="metric-value" id="metricFixtures">—</div><div class="metric-foot">Available in fixture database</div></div>
       <div class="metric-card"><div class="metric-label">Public picks pending</div><div class="metric-value" id="metricPending">—</div><div class="metric-foot">Published picks without verdict</div></div>
     </div>
-    <div class="quick-actions"><a class="primary" href="#matchPanel">＋ Create prediction</a><a href="#draftsPanel">Review drafts</a><a href="#livePicksPanel">Manage published picks</a><a href="#blogPanel">Write an article</a></div>
+    <div class="quick-actions"><a class="primary" href="#publicPicksPanel">Manage public picks</a><a href="#accumulatorsPanel">Manage accumulators</a><a href="#draftsPanel">Review drafts</a><a href="#blogPanel">Write an article</a></div>
   </section>
 
   <div class="panel" id="featuredPickPanel">
@@ -332,8 +332,8 @@
   </div>
 
   <div class="panel" id="livePicksPanel">
-    <h2>Published picks (homepage)</h2>
-    <p class="blog-help">Every pick shown on the public site for the selected date. Edit to tune teams, kickoff, scores, pick, confidence, category, or force a WIN/LOSS.</p>
+    <h2>Legacy fixture predictions</h2>
+    <p class="blog-help">These records live in the separate predictions table and are not the public daily board. Use Public predictions above to edit the records shown on the homepage board and results archive.</p>
     <div class="date-actions">
       <div><label for="livePicksDate">Show picks for</label><input id="livePicksDate" type="date"></div>
       <button class="today-btn" id="livePicksTodayBtn" type="button">Today</button>
@@ -346,7 +346,7 @@
 
   <div class="panel" id="draftsPanel">
     <h2>Draft picks</h2>
-    <p class="blog-help">Draft predictions are stored in the unified predictions table. Published picks appear on the public site — view results in <a href="history.html" style="color:var(--gold)">Track Record</a>.</p>
+    <p class="blog-help">Legacy drafts in the separate predictions table. These are not the public daily-picks feed. View legacy results in <a href="history.html" style="color:var(--gold)">Track Record</a>.</p>
     <table>
       <thead><tr><th>Date</th><th>Match</th><th>Pick</th><th>Category</th><th></th></tr></thead>
       <tbody id="draftList"></tbody>
