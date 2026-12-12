@@ -201,6 +201,8 @@
   .admin-pick-table .pick-status{font-weight:700}
   .admin-pick-table .status-won{color:#6ed6a0}.admin-pick-table .status-lost{color:#ff8585}.admin-pick-table .status-void{color:#aab4c1}.admin-pick-table .status-pending{color:#e6c36d}
   .admin-pick-table .icon-link{white-space:nowrap}
+  .fixture-admin-utility{display:none !important;}
+  .fixture-admin-utility.utility-active{display:inline-block !important;}
   [data-admin-view]{display:none !important;}
   [data-admin-view].admin-view-active{display:block !important;}
   #publicPickEditor[hidden]{display:none}
@@ -246,9 +248,9 @@
     </div>
     <div>
       <button class="diagnostic-btn" id="dashboardDiagnosticBtn" type="button">Check session</button>
-      <button class="diagnostic-btn" id="syncFootballChartsBtn" type="button">Sync Football-Charts</button>
+      <button class="diagnostic-btn" id="syncFootballChartsBtn" class="diagnostic-btn fixture-admin-utility" type="button">Sync Football-Charts</button>
       <button class="logout" id="logoutBtn">Log out</button>
-      <div id="footballChartsSyncStatus" class="status-msg" aria-live="polite"></div>
+      <div id="footballChartsSyncStatus" class="status-msg fixture-admin-utility" aria-live="polite"></div>
       <div id="dashboardDiagnostics"></div>
     </div>
   </div>
@@ -658,6 +660,7 @@
     const sub=document.querySelector('.topbar .sub');
     if(heading) heading.innerHTML='VorScore <span class="gold">Admin</span> <span style="color:#8290a3;font-size:14px;font-weight:600">/ '+title+'</span>';
     if(sub) sub.textContent=subtitle;
+    document.querySelectorAll('.fixture-admin-utility').forEach(el=>el.classList.toggle('utility-active',tab==='fixtures'||tab==='overview'));
     if(updateHash) history.replaceState(null,'','#'+tab);
     window.currentAdminTab=tab;
   }
