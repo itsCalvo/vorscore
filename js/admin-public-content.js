@@ -27,34 +27,57 @@
     $('pickEditorTitle').textContent='Edit public pick';
     $('pickEditorHint').textContent='Select Edit on a public pick to load it here.';
     $('pickSaveBtn').textContent='Save public pick';
+    $('publicPickEditor').hidden=true;
+  }
+  const marketOrder=['straight-wins','over-1.5','under-1.5','btts','over-2.5','under-2.5','over-3.5','under-3.5'];
+  const marketLabels={'straight-wins':'Straight wins · 1X2','over-1.5':'Over 1.5','under-1.5':'Under 1.5','btts':'Both teams to score','over-2.5':'Over 2.5','under-2.5':'Under 2.5','over-3.5':'Over 3.5','under-3.5':'Under 3.5'};
+  const statusMeta=s=>({won:['✓','Won','status-won'],lost:['✕','Lost','status-lost'],void:['—','Void','status-void']}[s]||['●','Pending','status-pending']);
+  function renderPublicMarket(group){
+    const rows=(group.picks||[]).map(p=>{
+      const [mark,label,cls]=statusMeta(p.result_status);
+      return '<tr><td data-label="Fixture"><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+' · ':'')+p.league)+' · '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',weekday:'short',day:'numeric',month:'short'}):'Date TBC')+' '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})+' EAT':'Kickoff TBC')+'</small></div></td><td data-label="Prediction"><strong>'+esc(p.label)+'</strong></td><td data-label="Confidence" class="confidence-cell">'+esc(p.confidence)+'%</td><td data-label="Result"><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td class="admin-pick-action"><button class="icon-link" type="button" data-edit-public-pick="'+esc(p.id)+'">Edit pick</button></td></tr>';
+    }).join('');
+    return '<section class="market-section admin-market-section"><div class="market-table-head"><div><p class="eyebrow">Public market</p><h3>'+esc(group.label)+'</h3></div><span class="market-count">'+group.picks.length+' '+(group.picks.length===1?'pick':'picks')+'</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table admin-pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No selections in this market today.</strong> We do not fill categories just to meet a quota.</div>')+'</section>';
+  }
+  function bindPublicPickEdits(){
+    $('publicPickBoard').querySelectorAll('[data-edit-public-pick]').forEach(button=>button.addEventListener('click',()=>editPublicPick(button.dataset.editPublicPick)));
   }
   async function loadPublicPicks(){
-    const date = $('publicPicksDate').value || today();
-    $('publicPicksDate').value = date;
-    $('publicPickRows').innerHTML='<tr><td colspan="7">Loading public picks…</td></tr>';
-    const {data,error}=await supabaseClient.from('daily_prediction_picks')
-      .select('id,prediction_date,fixture_slug,kickoff_at,league,country,home_team,away_team,market_key,market,selection,label,probability,confidence,result_status,final_home_score,final_away_score')
-      .eq('prediction_date',date).order('kickoff_at',{ascending:true});
-    if(error){$('publicPickRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
-    state.picks=data||[];
-    if(!state.picks.length){$('publicPickRows').innerHTML='<tr><td colspan="7">No public picks for '+esc(date)+'.</td></tr>';return;}
-    $('publicPickRows').innerHTML=state.picks.map(p=>'<tr><td>'+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false}):'TBC')+'</td><td><strong>'+esc(p.home_team)+' vs '+esc(p.away_team)+'</strong><div class="match-status">'+esc(p.country||'')+' '+esc(p.league||'')+'</div></td><td>'+esc(p.label)+'</td><td>'+esc(p.confidence)+'%</td><td>'+esc(p.result_status)+'</td><td>'+(p.final_home_score??'—')+' : '+(p.final_away_score??'—')+'</td><td><button class="icon-link" type="button" data-edit-public-pick="'+esc(p.id)+'">Edit</button></td></tr>').join('');
-    $('publicPickRows').querySelectorAll('[data-edit-public-pick]').forEach(button=>button.addEventListener('click',()=>editPublicPick(button.dataset.editPublicPick)));
-    $('publicPicksMeta').textContent=state.picks.length+' records · '+date+' · the same table used by the public board and archive';
-  }
-  function editPublicPick(id){
-    const p=state.picks.find(row=>row.id===id); if(!p)return;
-    state.editingPickId=id;
-    $('pickHome').value=p.home_team||''; $('pickAway').value=p.away_team||'';
-    $('pickLeague').value=p.league||''; $('pickKickoff').value=localDateTime(p.kickoff_at);
-    $('pickMarket').value=p.market_key; $('pickSelection').value=p.selection||'';
-    $('pickLabel').value=p.label||''; $('pickConfidence').value=p.confidence??'';
-    $('pickResult').value=p.result_status||'pending';
-    $('pickHomeScore').value=p.final_home_score??''; $('pickAwayScore').value=p.final_away_score??'';
-    $('pickEditorTitle').textContent='Edit: '+p.home_team+' vs '+p.away_team;
-    $('pickEditorHint').textContent='Changes save directly to daily_prediction_picks and therefore update the public board and archive.';
-    $('pickSaveBtn').textContent='Save public changes';
-    $('publicPickEditor').scrollIntoView({behavior:'smooth',block:'start'});
+    $('publicPicksDate').value=today();
+    $('publicPickBoard').innerHTML='<div class="empty-state">Loading the live public selection board…</div>';
+    $('publicMarketTabs').innerHTML='';
+    let response,data;
+    try{
+      response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'});
+      try{data=await response.json();}catch(_){data={ok:false,error:'The public selection service returned an invalid response.'};}
+    }catch(error){
+      $('publicPickBoard').innerHTML='<div class="empty-state">Could not reach the public selection service: '+esc(error.message||error)+'</div>';return;
+    }
+    if(!response.ok||!data.ok){$('publicPickBoard').innerHTML='<div class="empty-state">'+esc(data.error||'Could not load the public board.')+'</div>';return;}
+    const groups=data.groups||[];
+    const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)||{id,label:marketLabels[id],picks:[]});
+    state.picks=ordered.flatMap(g=>g.picks||[]);
+    $('publicPicksMeta').textContent=(data.stats?.selected??state.picks.length)+' picks · '+data.date+' · live public-board feed · '+(data.stats?.markets_published??groups.length)+' active markets';
+    $('publicMarketTabs').innerHTML=ordered.map(g=>'<button class="market-tab'+(g.id==='straight-wins'?' active':'')+'" type="button" role="tab" aria-selected="'+(g.id==='straight-wins')+'" data-market="'+esc(g.id)+'">'+esc(g.id==='straight-wins'?'Straight Wins (1X2)':g.label)+'</button>').join('');
+    $('publicMarketTabs').querySelectorAll('.market-tab').forEach(button=>button.addEventListener('click',()=>{
+      const selected=ordered.find(g=>g.id===button.dataset.market);if(!selected)return;
+      $('publicMarketTabs').querySelectorAll('.market-tab').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
+      $('publicPickBoard').innerHTML=renderPublicMarket(selected);bindPublicPickEdits();
+    }));
+    let hero=state.picks.slice().sort((a,b)=>Number(b.confidence)-Number(a.confidence)||Number(b.probability||0)-Number(a.probability||0))[0];
+    let heroMode='MODEL RANKED';
+    try{
+      const {data:override}=await supabaseClient.from('homepage_featured_pick').select('pick_id,prediction_date').eq('id',1).maybeSingle();
+      if(override?.pick_id&&override.prediction_date===data.date){
+        const selected=state.picks.find(p=>p.id===override.pick_id);
+        if(selected){hero=selected;heroMode='ADMIN SELECTED';}
+      }
+    }catch(_){}
+    if(hero){
+      $('publicFeaturedPreview').innerHTML='<div class="admin-featured-kicker">PUBLIC HOMEPAGE · TOP PICK · '+esc(heroMode)+'</div><div class="admin-featured-fixture"><strong>'+esc(hero.home_team)+'</strong><span>VS</span><strong>'+esc(hero.away_team)+'</strong></div><div class="admin-featured-meta">'+esc(hero.country||'')+' · '+esc(hero.league||'')+' · '+esc(hero.label)+' · '+esc(hero.confidence)+'% confidence</div>';
+    }else{$('publicFeaturedPreview').innerHTML='<div class="empty-state">No qualified public pick is available today.</div>';}
+    const first=ordered.find(g=>g.id==='straight-wins');
+    $('publicPickBoard').innerHTML=renderPublicMarket(first);bindPublicPickEdits();
   }
   $('pickSaveBtn').addEventListener('click',async()=>{
     if(!state.editingPickId){status('publicPickStatus','Choose a public pick first.');return;}
@@ -64,10 +87,12 @@
     const homeScore=$('pickHomeScore').value===''?null:Number($('pickHomeScore').value);
     const awayScore=$('pickAwayScore').value===''?null:Number($('pickAwayScore').value);
     if((homeScore===null)!==(awayScore===null)){status('publicPickStatus','Enter both scores, or leave both blank.');return;}
+    const marketKey=$('pickMarket').value;
+    const marketName=marketKey==='straight-wins'?'1X2':marketKey==='btts'?'BTTS':'GOALS';
     const payload={
       home_team:$('pickHome').value.trim(),away_team:$('pickAway').value.trim(),
       league:$('pickLeague').value.trim()||null,kickoff_at:isoFromLocal($('pickKickoff').value),
-      market_key:$('pickMarket').value,selection:$('pickSelection').value.trim(),
+      market_key:marketKey,market:marketName,selection:$('pickSelection').value.trim(),
       label:$('pickLabel').value.trim(),confidence,probability:confidence/100,
       result_status:result,final_home_score:homeScore,final_away_score:awayScore,
       settled_at:result==='pending'?null:new Date().toISOString()
@@ -79,7 +104,6 @@
     await loadPublicPicks(); await loadFeaturedPickSettings();
   });
   $('pickCancelBtn').addEventListener('click',resetPickForm);
-  $('publicPicksDate').addEventListener('change',()=>{resetPickForm();loadPublicPicks();});
   $('publicPicksRefresh').addEventListener('click',loadPublicPicks);
 
   function resetAccumulatorForm(){
