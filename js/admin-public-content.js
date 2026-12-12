@@ -46,9 +46,13 @@
     $('publicPicksDate').value=today();
     $('publicPickBoard').innerHTML='<div class="empty-state">Loading the live public selection board…</div>';
     $('publicMarketTabs').innerHTML='';
-    const response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'});
-    let data;
-    try{data=await response.json();}catch(_){data={ok:false,error:'The public selection service returned an invalid response.'};}
+    let response,data;
+    try{
+      response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'});
+      try{data=await response.json();}catch(_){data={ok:false,error:'The public selection service returned an invalid response.'};}
+    }catch(error){
+      $('publicPickBoard').innerHTML='<div class="empty-state">Could not reach the public selection service: '+esc(error.message||error)+'</div>';return;
+    }
     if(!response.ok||!data.ok){$('publicPickBoard').innerHTML='<div class="empty-state">'+esc(data.error||'Could not load the public board.')+'</div>';return;}
     const groups=data.groups||[];
     const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)||{id,label:marketLabels[id],picks:[]});
