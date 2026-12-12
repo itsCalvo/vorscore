@@ -42,6 +42,28 @@
   function bindPublicPickEdits(){
     $('publicPickBoard').querySelectorAll('[data-edit-public-pick]').forEach(button=>button.addEventListener('click',()=>editPublicPick(button.dataset.editPublicPick)));
   }
+  function editPublicPick(id){
+    const pick=state.picks.find(item=>String(item.id)===String(id));
+    if(!pick)return;
+    state.editingPickId=pick.id;
+    $('pickHome').value=pick.home_team||'';
+    $('pickAway').value=pick.away_team||'';
+    $('pickLeague').value=pick.league||'';
+    $('pickKickoff').value=localDateTime(pick.kickoff_at);
+    $('pickMarket').value=marketOrder.includes(pick.market_key)?pick.market_key:'straight-wins';
+    $('pickSelection').value=pick.selection||'';
+    $('pickLabel').value=pick.label||'';
+    $('pickConfidence').value=pick.confidence??'';
+    $('pickResult').value=pick.result_status||'pending';
+    $('pickHomeScore').value=pick.final_home_score??'';
+    $('pickAwayScore').value=pick.final_away_score??'';
+    $('pickEditorTitle').textContent='Edit '+(marketLabels[pick.market_key]||'public pick');
+    $('pickEditorHint').textContent='Changes go live immediately after validation and confirmation.';
+    $('pickSaveBtn').textContent='Save verified pick';
+    $('publicPickEditor').hidden=false;
+    $('publicPickEditor').scrollIntoView({behavior:'smooth',block:'start'});
+    $('publicPickStatus').textContent='';
+  }
   async function loadPublicPicks(){
     $('publicPicksDate').value=today();
     $('publicPickBoard').innerHTML='<div class="empty-state">Loading the live public selection board…</div>';
