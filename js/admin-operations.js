@@ -94,7 +94,7 @@
       $('publishChecks').innerHTML=checks.map(c=>'<div class="ops-check '+(!c.ok?(c.level==='warning'?'warning':'blocked'):'')+'"><b class="'+(c.ok?'good':c.level==='warning'?'warn':'bad')+'">'+(c.ok?'✓':c.level==='warning'?'△':'!')+'</b><div><strong>'+esc(c.label)+'</strong><small>'+esc(c.detail)+'</small></div><span class="ops-muted">'+(c.ok?'PASS':c.level==='warning'?'WARNING':'BLOCKED')+'</span></div>').join('');
       $('publishSummary').textContent=blockers===0
         ?'Quality gate passed · '+picks.length+' live selections checked'+(warnings?' · '+warnings+' warning(s) to review.':' · no warnings.')
-        :'Publishing blocked · '+blockers+' critical issue(s) must be fixed'+(warnings?' · '+warnings+' additional warning(s).':'.');
+        :'Live board needs correction · '+blockers+' critical issue(s) detected'+(warnings?' · '+warnings+' additional warning(s).':'.');
       $('publishSummary').dataset.blocked=String(blockers>0);
       $('publishSummary').dataset.checkedAt=new Date().toISOString();
       $('publishSummary').dataset.feedDate=data.date||'';
@@ -106,11 +106,11 @@
       $('publishChecks').dataset.warnings=String(warnings);
     }catch(e){
       $('publishChecks').innerHTML='<div class="ops-check blocked"><b class="bad">!</b><div><strong>Board validation failed</strong><small>'+esc(e.message||e)+'</small></div><span class="ops-muted">BLOCKED</span></div>';
-      $('publishSummary').textContent='Publishing blocked · unable to verify the live public feed.';
+      $('publishSummary').textContent='Live board status unknown · unable to verify the public feed.';
       $('publishSummary').dataset.blocked='true';
       $('publishSummary').style.color='var(--red)';
     }finally{
-      if(button){button.disabled=false;button.textContent='Run publishing checks';}
+      if(button){button.disabled=false;button.textContent='Run live-board checks';}
     }
   }
   async function loadAnalytics(){
