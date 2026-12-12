@@ -50,23 +50,68 @@
     msg('bulkResultMsg',ids.length+' picks updated. Add scores individually where applicable.',true);await loadResults();
   }
   async function runPublishingCheck(){
-    $('publishChecks').innerHTML='<div class="ops-muted">Checking public board…</div>';
+    const button=$('publishCheckBtn');
+    if(button){button.disabled=true;button.textContent='Checking live board…';}
+    $('publishChecks').innerHTML='<div class="ops-muted">Fetching the exact public feed and validating its data…</div>';
+    $('publishSummary').textContent='Validation in progress…';
     try{
       const response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:'{}'});
-      const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Daily board endpoint failed.');
-      const picks=(data.groups||[]).flatMap(g=>g.picks||[]),seen=new Set(),duplicates=[];
-      picks.forEach(p=>{const k=[p.kickoff_at,p.home_team,p.away_team,p.market_key].join('|').toLowerCase();if(seen.has(k))duplicates.push(p.home_team+' vs '+p.away_team);seen.add(k);});
-      const checks=[
-        ['Public feed responds',true,'Daily-picks service returned a valid board.'],
-        ['Board contains selections',picks.length>0,picks.length+' picks returned.'],
-        ['No duplicate fixture-market rows',duplicates.length===0,duplicates.length?duplicates.join(', '):'No duplicates detected.'],
-        ['Required pick fields complete',picks.every(p=>p.home_team&&p.away_team&&p.selection&&p.label),'Teams, selection and label checked.'],
-        ['Confidence values valid',picks.every(p=>p.confidence!==null&&p.confidence!==undefined&&Number.isFinite(Number(p.confidence))&&Number(p.confidence)>=0&&Number(p.confidence)<=100),'All confidence values must be 0–100.'],
-        ['Kickoff timestamps present',picks.every(p=>!!p.kickoff_at),'Missing kickoff timestamps should be corrected.']
-      ];
-      $('publishChecks').innerHTML=checks.map(c=>'<div class="ops-check"><b class="'+(c[1]?'good':'bad')+'">'+(c[1]?'✓':'!')+'</b><div><strong>'+esc(c[0])+'</strong><small>'+esc(c[2])+'</small></div><span class="ops-muted">'+(c[1]?'PASS':'REVIEW')+'</span></div>').join('');
-      $('publishSummary').textContent=checks.every(c=>c[1])?'All checks passed. This is a validation preview; it does not publish or modify records.':'Review failed checks before treating the board as ready.';
-    }catch(e){$('publishChecks').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Board validation failed</strong><small>'+esc(e.message||e)+'</small></div></div>';$('publishSummary').textContent='Unable to validate public board.';}
+      let data;try{data=await response.json();}catch(_){throw new Error('Daily-picks returned invalid JSON.');}
+      if(!response.ok||!data?.ok)throw new Error(data?.error||'Daily board endpoint failed.');
+      const groups=Array.isArray(data.groups)?data.groups:[];
+      const picks=groups.flatMap(g=>Array.isArray(g?.picks)?g.picks.map(p=>({...p,_market:g.id||p.market_key||'unknown'})):[]);
+      const checks=[];
+      const add=(label,ok,detail,level='blocker')=>checks.push({label,ok:!!ok,detail,level});
+      const todayDate=today();
+      const groupIds=groups.map(g=>g?.id).filter(Boolean);
+      const duplicateGroups=groupIds.filter((id,i)=>groupIds.indexOf(id)!==i);
+      const seen=new Set(),duplicates=[];
+      picks.forEach(p=>{
+        const fixture=String(p.fixture_id??p.match_id??[p.home_team,p.away_team,p.kickoff_at||''].join('|')).trim().toLowerCase();
+        const key=p._market+'|'+fixture;
+        if(seen.has(key))duplicates.push((p.home_team||'Unknown')+' vs '+(p.away_team||'Unknown')+' · '+p._market);
+        seen.add(key);
+      });
+      const missingFields=picks.filter(p=>!p.home_team||!p.away_team||!p.selection||!p.label);
+      const invalidConfidence=picks.filter(p=>p.confidence===null||p.confidence===undefined||!Number.isFinite(Number(p.confidence))||Number(p.confidence)<0||Number(p.confidence)>100);
+      const missingKickoff=picks.filter(p=>!p.kickoff_at||!Number.isFinite(Date.parse(p.kickoff_at)));
+      const missingLeague=picks.filter(p=>!String(p.league||'').trim());
+      const latePicks=picks.filter(p=>p.kickoff_at&&Number.isFinite(Date.parse(p.kickoff_at))&&Date.parse(p.kickoff_at)<Date.now()&&p.result_status==='pending');
+      const emptyMarkets=groups.filter(g=>!Array.isArray(g?.picks)||g.picks.length===0).map(g=>g.label||g.id||'Unnamed market');
+      add('Public feed responds',true,'Daily-picks endpoint returned a valid response.');
+      add('Feed date is current',data.date===todayDate,'Returned date: '+(data.date||'missing')+' · expected EAT date: '+todayDate+'.');
+      add('At least one public selection',picks.length>0,picks.length+' selections returned.');
+      add('Market groups are uniquely identified',duplicateGroups.length===0,duplicateGroups.length?'Duplicate group IDs: '+duplicateGroups.join(', '):groupIds.length+' unique market groups.');
+      add('Required pick fields complete',missingFields.length===0,missingFields.length?missingFields.length+' picks missing teams, selection or display label.':'All picks have teams, selection and display label.');
+      add('Confidence values valid',invalidConfidence.length===0,invalidConfidence.length?invalidConfidence.length+' picks have confidence outside 0–100 or no value.':'All '+picks.length+' picks have valid 0–100 confidence.');
+      add('Kickoff timestamps valid',missingKickoff.length===0,missingKickoff.length?missingKickoff.length+' picks have missing or invalid kickoff timestamps.':'All picks have valid kickoff timestamps.');
+      add('No duplicate fixture/market entries',duplicates.length===0,duplicates.length?duplicates.slice(0,8).join('; '):'No duplicate fixture-market combinations detected.');
+      add('League metadata present',missingLeague.length===0,missingLeague.length?missingLeague.length+' picks have no league metadata.':'League metadata is present for every pick.','warning');
+      add('No pending picks with past kickoff',latePicks.length===0,latePicks.length?latePicks.length+' pending picks have already kicked off. Verify live/settled status.':'No pending selection has a past kickoff.','warning');
+      add('All market groups populated',emptyMarkets.length===0,emptyMarkets.length?'Empty markets: '+emptyMarkets.join(', '):'Every returned market group contains selections.','warning');
+      const blockers=checks.filter(c=>!c.ok&&c.level==='blocker').length;
+      const warnings=checks.filter(c=>!c.ok&&c.level==='warning').length;
+      $('publishChecks').innerHTML=checks.map(c=>'<div class="ops-check '+(!c.ok?(c.level==='warning'?'warning':'blocked'):'')+'"><b class="'+(c.ok?'good':c.level==='warning'?'warn':'bad')+'">'+(c.ok?'✓':c.level==='warning'?'△':'!')+'</b><div><strong>'+esc(c.label)+'</strong><small>'+esc(c.detail)+'</small></div><span class="ops-muted">'+(c.ok?'PASS':c.level==='warning'?'WARNING':'BLOCKED')+'</span></div>').join('');
+      $('publishSummary').textContent=blockers===0
+        ?'Quality gate passed · '+picks.length+' live selections checked'+(warnings?' · '+warnings+' warning(s) to review.':' · no warnings.')
+        :'Live board needs correction · '+blockers+' critical issue(s) detected'+(warnings?' · '+warnings+' additional warning(s).':'.');
+      $('publishSummary').dataset.blocked=String(blockers>0);
+      $('publishSummary').dataset.checkedAt=new Date().toISOString();
+      $('publishSummary').dataset.feedDate=data.date||'';
+      $('publishSummary').dataset.pickCount=String(picks.length);
+      $('publishSummary').dataset.blockerCount=String(blockers);
+      $('publishSummary').dataset.warningCount=String(warnings);
+      $('publishSummary').style.color=blockers?'var(--red)':'var(--green)';
+      $('publishChecks').dataset.blockers=String(blockers);
+      $('publishChecks').dataset.warnings=String(warnings);
+    }catch(e){
+      $('publishChecks').innerHTML='<div class="ops-check blocked"><b class="bad">!</b><div><strong>Board validation failed</strong><small>'+esc(e.message||e)+'</small></div><span class="ops-muted">BLOCKED</span></div>';
+      $('publishSummary').textContent='Live board status unknown · unable to verify the public feed.';
+      $('publishSummary').dataset.blocked='true';
+      $('publishSummary').style.color='var(--red)';
+    }finally{
+      if(button){button.disabled=false;button.textContent='Run live-board checks';}
+    }
   }
   async function loadAnalytics(){
     $('analyticsStatus').textContent='Loading performance ledger…';
