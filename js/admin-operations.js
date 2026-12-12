@@ -37,14 +37,14 @@
     const id=$('resultEditId').value;if(!id)return;
     const h=$('resultEditHome').value===''?null:Number($('resultEditHome').value),a=$('resultEditAway').value===''?null:Number($('resultEditAway').value),status=$('resultEditStatus').value;
     if((h===null)!==(a===null)||[h,a].some(v=>v!==null&&(!Number.isInteger(v)||v<0))){msg('resultEditMsg','Enter both non-negative whole-number scores, or leave both blank.');return;}
-    if(status!=='pending'&&(h===null||a===null)&&status!=='void'){msg('resultEditMsg','A Won/Lost result requires a final score. Use Void if the match was abandoned.');return;}
+    if((status==='won'||status==='lost')&&(h===null||a===null)){msg('resultEditMsg','A Won/Lost result requires both final scores. Use Void if the match was abandoned.');return;}
     const {error}=await supabaseClient.from('daily_prediction_picks').update({final_home_score:h,final_away_score:a,result_status:status,settled_at:status==='pending'?null:new Date().toISOString()}).eq('id',id);
     if(error){msg('resultEditMsg','Save failed: '+error.message);return;}
     msg('resultEditMsg','Result saved and archive updated.',true);$('resultEditor').hidden=true;await loadResults();
   }
   async function bulkSettle(){
     const ids=[...state.selected];if(!ids.length){msg('bulkResultMsg','Select at least one pick first.');return;}
-    const status=$('bulkResultStatus').value;if(!confirm('Set '+ids.length+' selected predictions to '+status.toUpperCase()+'?'))return;
+    const status=$('bulkResultStatus').value;if((status==='won'||status==='lost')&&ids.some(id=>{const row=state.results.find(r=>r.id===id);return row?.final_home_score===null||row?.final_home_score===undefined||row?.final_away_score===null||row?.final_away_score===undefined;})){msg('bulkResultMsg','Bulk Won/Lost requires final scores on every selected pick. Set scores individually first, or bulk-set Void.');return;}if(!confirm('Set '+ids.length+' selected predictions to '+status.toUpperCase()+'?'))return;
     const {error}=await supabaseClient.from('daily_prediction_picks').update({result_status:status,settled_at:status==='pending'?null:new Date().toISOString()}).in('id',ids);
     if(error){msg('bulkResultMsg','Bulk update failed: '+error.message);return;}
     msg('bulkResultMsg',ids.length+' picks updated. Add scores individually where applicable.',true);await loadResults();
@@ -61,7 +61,7 @@
         ['Board contains selections',picks.length>0,picks.length+' picks returned.'],
         ['No duplicate fixture-market rows',duplicates.length===0,duplicates.length?duplicates.join(', '):'No duplicates detected.'],
         ['Required pick fields complete',picks.every(p=>p.home_team&&p.away_team&&p.selection&&p.label),'Teams, selection and label checked.'],
-        ['Confidence values valid',picks.every(p=>Number.isFinite(Number(p.confidence))&&Number(p.confidence)>=0&&Number(p.confidence)<=100),'All confidence values must be 0–100.'],
+        ['Confidence values valid',picks.every(p=>p.confidence!==null&&p.confidence!==undefined&&Number.isFinite(Number(p.confidence))&&Number(p.confidence)>=0&&Number(p.confidence)<=100),'All confidence values must be 0–100.'],
         ['Kickoff timestamps present',picks.every(p=>!!p.kickoff_at),'Missing kickoff timestamps should be corrected.']
       ];
       $('publishChecks').innerHTML=checks.map(c=>'<div class="ops-check"><b class="'+(c[1]?'good':'bad')+'">'+(c[1]?'✓':'!')+'</b><div><strong>'+esc(c[0])+'</strong><small>'+esc(c[2])+'</small></div><span class="ops-muted">'+(c[1]?'PASS':'REVIEW')+'</span></div>').join('');
