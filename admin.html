@@ -203,7 +203,9 @@
       <a href="#livePicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></a>
       <a href="#draftsPanel"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></a>
       <a href="#featuredPickPanel"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></a>
-      <a href="#blogPanel"><span class="nav-icon">▧</span><span class="nav-label">Content studio</span></a>
+      <a href="#publicPicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Public predictions</span></a>
+      <a href="#accumulatorsPanel"><span class="nav-icon">▣</span><span class="nav-label">Accumulators</span></a>
+      <a href="#blogPanel"><span class="nav-icon">▧</span><span class="nav-label">Blog studio</span></a>
     </nav>
     <div class="sidebar-foot">ADMIN CONSOLE<br><span style="color:#d3a94e">●</span> Secure workspace</div>
   </aside>
@@ -225,10 +227,10 @@
   <section class="panel overview-panel" id="overviewPanel">
     <div class="overview-head"><div><div class="eyebrow">Workspace overview</div><div class="overview-title">Good to see you. Here's the matchday picture.</div><div class="overview-note" id="overviewDate">Live operational snapshot · loading data</div></div><button class="diagnostic-btn" id="refreshOverviewBtn" type="button" style="margin:0;width:auto">↻ Refresh</button></div>
     <div class="metric-grid">
-      <div class="metric-card"><div class="metric-label">Published picks · today</div><div class="metric-value" id="metricPublished">—</div><div class="metric-foot">Visible on the public site</div></div>
+      <div class="metric-card"><div class="metric-label">Public picks · today</div><div class="metric-value" id="metricPublished">—</div><div class="metric-foot">Records on the public prediction board</div></div>
       <div class="metric-card"><div class="metric-label">Draft predictions</div><div class="metric-value" id="metricDrafts">—</div><div class="metric-foot">Awaiting review or publishing</div></div>
       <div class="metric-card"><div class="metric-label">Fixtures · today</div><div class="metric-value" id="metricFixtures">—</div><div class="metric-foot">Available in fixture database</div></div>
-      <div class="metric-card"><div class="metric-label">Unsettled picks</div><div class="metric-value" id="metricPending">—</div><div class="metric-foot">Published picks without verdict</div></div>
+      <div class="metric-card"><div class="metric-label">Public picks pending</div><div class="metric-value" id="metricPending">—</div><div class="metric-foot">Published picks without verdict</div></div>
     </div>
     <div class="quick-actions"><a class="primary" href="#matchPanel">＋ Create prediction</a><a href="#draftsPanel">Review drafts</a><a href="#livePicksPanel">Manage published picks</a><a href="#blogPanel">Write an article</a></div>
   </section>
@@ -243,6 +245,45 @@
       <button class="btn-cancel" id="clearFeaturedPickBtn" type="button">Return to automatic</button>
     </div>
     <div id="featuredPickStatus" class="status-msg" aria-live="polite">Loading today's published picks…</div>
+  </div>
+
+  <div class="panel" id="publicPicksPanel">
+    <div class="overview-head"><div><div class="eyebrow">Live public data</div><h2 style="margin:0">Public predictions</h2><div class="overview-note" id="publicPicksMeta">Loading records from the public prediction board</div></div><div class="date-actions"><div><label for="publicPicksDate">Prediction date</label><input id="publicPicksDate" type="date"></div><button class="today-btn" id="publicPicksRefresh" type="button">Refresh</button></div></div>
+    <div class="table-scroll"><table><thead><tr><th>Kickoff</th><th>Fixture</th><th>Public pick</th><th>Confidence</th><th>Result</th><th>Score</th><th></th></tr></thead><tbody id="publicPickRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+    <div class="panel" id="publicPickEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
+      <h2 id="pickEditorTitle">Edit public pick</h2><p class="blog-help" id="pickEditorHint">Select Edit on a public pick to load it here.</p>
+      <div class="grid">
+        <div><label for="pickHome">Home team</label><input id="pickHome"></div><div><label for="pickAway">Away team</label><input id="pickAway"></div><div><label for="pickLeague">League</label><input id="pickLeague"></div>
+        <div><label for="pickKickoff">Kickoff (Nairobi time)</label><input id="pickKickoff" type="datetime-local"></div>
+        <div><label for="pickMarket">Public market</label><select id="pickMarket"><option value="straight-wins">Straight Wins (1X2)</option><option value="btts">Both Teams to Score</option><option value="over-1.5">Over 1.5</option><option value="under-1.5">Under 1.5</option><option value="over-2.5">Over 2.5</option><option value="under-2.5">Under 2.5</option><option value="over-3.5">Over 3.5</option><option value="under-3.5">Under 3.5</option></select></div>
+        <div><label for="pickSelection">Selection code</label><input id="pickSelection" placeholder="HOME / OVER_2_5 / YES"></div>
+        <div class="span2"><label for="pickLabel">Public display label</label><input id="pickLabel"></div><div><label for="pickConfidence">Confidence (0–100)</label><input id="pickConfidence" type="number" min="0" max="100"></div>
+        <div><label for="pickResult">Result status</label><select id="pickResult"><option value="pending">Pending</option><option value="won">Won</option><option value="lost">Lost</option><option value="void">Void</option></select></div>
+        <div><label for="pickHomeScore">Final home score</label><input id="pickHomeScore" type="number" min="0"></div><div><label for="pickAwayScore">Final away score</label><input id="pickAwayScore" type="number" min="0"></div>
+      </div>
+      <div class="form-actions"><button class="btn-save" id="pickSaveBtn" type="button">Save public pick</button><button class="btn-cancel" id="pickCancelBtn" type="button">Clear editor</button></div><div id="publicPickStatus" class="status-msg" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="accumulatorsPanel">
+    <div class="overview-head"><div><div class="eyebrow">Free and VIP products</div><h2 style="margin:0">Accumulators</h2><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div><button class="today-btn" id="accRefresh" type="button">Refresh</button></div>
+    <div class="table-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Audience</th><th>Publication</th><th>Result</th><th>Odds / target</th><th></th></tr></thead><tbody id="accRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+    <div class="panel" id="accumulatorEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
+      <h2 id="accEditorTitle">Create accumulator</h2>
+      <div class="grid">
+        <div><label for="accDate">Prediction date</label><input id="accDate" type="date"></div>
+        <div><label for="accProduct">Product</label><select id="accProduct"><option value="high_five">Odds Five</option><option value="super_10">Odds Ten</option><option value="vip_doubles">Odds 2 VIP</option><option value="vip_rollover">Rollover VIP</option></select></div>
+        <div><label for="accAudience">Audience</label><select id="accAudience"><option value="free">Free</option><option value="vip">VIP</option></select></div>
+        <div class="span2"><label for="accTitle">Display title</label><input id="accTitle"></div>
+        <div><label for="accOdds">Combined odds (actual)</label><input id="accOdds" type="number" min="1.01" step="0.01"></div>
+        <div><label for="accTarget">Target odds</label><input id="accTarget" type="number" min="1.01" step="0.01"></div>
+        <div><label for="accPublication">Publication</label><select id="accPublication"><option value="draft">Draft</option><option value="published">Published</option><option value="settled">Settled</option></select></div>
+        <div><label for="accResult">Result</label><select id="accResult"><option value="pending">Pending</option><option value="won">Won</option><option value="lost">Lost</option><option value="void">Void</option></select></div>
+        <div class="span3"><label for="accNotes">Internal notes</label><textarea id="accNotes" rows="2"></textarea></div>
+        <div class="span3"><label for="accSelections">Selections (JSON array, 2–10 legs)</label><textarea id="accSelections" class="blog-content" rows="9" spellcheck="false" placeholder='[{"home_team":"Team A","away_team":"Team B","selection":"HOME","label":"Home win","confidence":70}]'></textarea></div>
+      </div>
+      <div class="form-actions"><button class="btn-save" id="accSaveBtn" type="button">Save accumulator</button><button class="btn-cancel" id="accCancelBtn" type="button">New / clear</button><button class="btn-cancel" id="accDeleteBtn" type="button" style="display:none">Delete</button></div><div id="accStatus" class="status-msg" aria-live="polite"></div>
+    </div>
   </div>
 
   <div class="panel" id="matchPanel">
@@ -346,6 +387,7 @@
 
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
+<script src="js/admin-public-content.js?v=1"></script>
 <script>
   let editingId = null;
   let editingBlogId = null;
@@ -544,10 +586,10 @@
     const set = (id,value) => { const el=document.getElementById(id); if(el) el.textContent = value == null ? '—' : String(value); };
     try{
       const [published,drafts,fixtures,pending] = await Promise.all([
-        supabaseClient.from('predictions').select('id',{count:'exact',head:true}).eq('fixture_date',date).neq('publication_status','draft'),
+        supabaseClient.from('daily_prediction_picks').select('id',{count:'exact',head:true}).eq('prediction_date',date),
         supabaseClient.from('predictions').select('id',{count:'exact',head:true}).eq('publication_status','draft'),
         supabaseClient.from('fixtures').select('fixture_id',{count:'exact',head:true}).eq('fixture_date',date),
-        supabaseClient.from('predictions').select('id',{count:'exact',head:true}).neq('publication_status','draft').is('verdict',null)
+        supabaseClient.from('daily_prediction_picks').select('id',{count:'exact',head:true}).eq('prediction_date',date).eq('result_status','pending')
       ]);
       if(published.error || drafts.error || fixtures.error || pending.error) throw (published.error || drafts.error || fixtures.error || pending.error);
       set('metricPublished',published.count); set('metricDrafts',drafts.count); set('metricFixtures',fixtures.count); set('metricPending',pending.count);
@@ -571,6 +613,7 @@
     loadOverviewStats();
     loadBlogPosts();
     loadFeaturedPickSettings();
+    loadPublicContentAdmin();
     initializeFixtureAutocomplete();
   }
 
