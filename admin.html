@@ -176,6 +176,34 @@
   @media(max-width:900px){#dash{padding-left:0}.admin-sidebar{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-bottom:18px;padding:12px}.brand-lockup{padding-bottom:12px}.nav-caption,.sidebar-foot{display:none}.admin-nav{display:flex;overflow-x:auto;padding-top:10px}.admin-nav a{white-space:nowrap;padding:9px 11px}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:560px){body{padding:12px}#dash{padding:0}.topbar{display:block}.topbar>div:last-child{justify-content:flex-start;margin-top:14px}.metric-grid{gap:8px}.metric-card{padding:13px}.metric-value{font-size:23px}.overview-head{display:block}.panel{padding:17px;margin-bottom:14px}.admin-nav a{font-size:12px}.admin-nav a .nav-label{display:none}.admin-nav a{min-width:44px;justify-content:center}.nav-icon{width:auto}}
 
+
+  .admin-public-featured{margin:16px 0;padding:18px 20px;border:1px solid rgba(211,169,78,.28);border-radius:16px;background:linear-gradient(115deg,rgba(211,169,78,.10),rgba(255,255,255,.025));}
+  .admin-featured-kicker{font-size:10px;letter-spacing:.16em;font-weight:800;color:#d3a94e;margin-bottom:10px}
+  .admin-featured-fixture{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:18px;font-weight:800}
+  .admin-featured-fixture span{font-size:10px;color:#d3a94e;letter-spacing:.15em}
+  .admin-featured-meta{font-size:12px;color:#aab4c1;margin-top:8px}
+  .admin-market-tabs-wrap{margin:14px 0 18px;overflow-x:auto}
+  .admin-market-tabs-wrap .market-tabs{display:flex;gap:8px;min-width:max-content}
+  .admin-market-tabs-wrap .market-tab{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);color:#c7d0dc;padding:10px 13px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
+  .admin-market-tabs-wrap .market-tab.active{background:#d3a94e;color:#101722;border-color:#d3a94e}
+  .admin-market-tabs-wrap .market-tab:focus-visible,.admin-pick-table button:focus-visible{outline:2px solid #f3c96b;outline-offset:3px}
+  .admin-market-section{margin:0 0 18px;padding:16px;border:1px solid rgba(255,255,255,.09);border-radius:15px;background:rgba(255,255,255,.018)}
+  .admin-market-section .market-table-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .admin-market-section .market-table-head h3{margin:3px 0 0;font-size:17px}
+  .admin-market-section .market-count{font-size:11px;color:#d3a94e}
+  .admin-pick-table{width:100%;border-collapse:collapse}
+  .admin-pick-table th,.admin-pick-table td{padding:12px 10px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left;font-size:12px}
+  .admin-pick-table th{color:#8996a7;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+  .admin-pick-table .fixture-cell strong{display:block;color:#eef2f7;font-size:13px}
+  .admin-pick-table .fixture-cell strong span{color:#d3a94e}
+  .admin-pick-table .fixture-cell small,.admin-pick-table .score-line{display:block;color:#8f9bad;font-size:10px;margin-top:5px}
+  .admin-pick-table .confidence-cell{font-weight:800;color:#e6c36d}
+  .admin-pick-table .pick-status{font-weight:700}
+  .admin-pick-table .status-won{color:#6ed6a0}.admin-pick-table .status-lost{color:#ff8585}.admin-pick-table .status-void{color:#aab4c1}.admin-pick-table .status-pending{color:#e6c36d}
+  .admin-pick-table .icon-link{white-space:nowrap}
+  #publicPickEditor[hidden]{display:none}
+  @media(max-width:760px){.admin-pick-table thead{display:none}.admin-pick-table,.admin-pick-table tbody,.admin-pick-table tr,.admin-pick-table td{display:block;width:100%}.admin-pick-table tr{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.10)}.admin-pick-table td{display:flex;justify-content:space-between;gap:12px;border:0;padding:5px 2px}.admin-pick-table td:first-child{display:block}.admin-pick-table td:before{content:attr(data-label);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8491a2}.admin-pick-table td:first-child:before{display:none}.admin-pick-table .admin-pick-action{justify-content:flex-end}}
+
 </style>
 </head>
 <body>
@@ -248,8 +276,10 @@
   </div>
 
   <div class="panel" id="publicPicksPanel">
-    <div class="overview-head"><div><div class="eyebrow">Live public data</div><h2 style="margin:0">Public predictions</h2><div class="overview-note" id="publicPicksMeta">Loading records from the public prediction board</div></div><div class="date-actions"><div><label for="publicPicksDate">Prediction date</label><input id="publicPicksDate" type="date"></div><button class="today-btn" id="publicPicksRefresh" type="button">Refresh</button></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Kickoff</th><th>Fixture</th><th>Public pick</th><th>Confidence</th><th>Result</th><th>Score</th><th></th></tr></thead><tbody id="publicPickRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+    <div class="overview-head"><div><div class="eyebrow">Live public data</div><h2 style="margin:0">Public predictions</h2><div class="overview-note" id="publicPicksMeta">Loading the exact public selection board</div></div><div class="date-actions"><div><label for="publicPicksDate">Public board date · EAT</label><input id="publicPicksDate" type="date" disabled></div><button class="today-btn" id="publicPicksRefresh" type="button">Refresh board</button></div></div>
+    <div id="publicFeaturedPreview" class="admin-public-featured"><div class="empty-state">Loading homepage top pick…</div></div>
+    <div class="market-tabs-wrap admin-market-tabs-wrap"><div class="market-tabs" id="publicMarketTabs" role="tablist" aria-label="Public prediction markets"></div></div>
+    <div id="publicPickBoard" class="admin-public-board"><div class="empty-state">Loading the public board…</div></div>
     <div class="panel" id="publicPickEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
       <h2 id="pickEditorTitle">Edit public pick</h2><p class="blog-help" id="pickEditorHint">Select Edit on a public pick to load it here.</p>
       <div class="grid">
