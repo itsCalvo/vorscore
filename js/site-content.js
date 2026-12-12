@@ -2,7 +2,7 @@
   const $=id=>document.getElementById(id);
   const safeUrl=value=>{try{const u=new URL(value,location.href);return ['http:','https:','mailto:'].includes(u.protocol)?u.href:'#';}catch(_){return '#';}};
   async function load(){
-    if(!window.supabase||typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined'||!supabaseClient)return;
+    if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined'||!supabaseClient)return;
     const {data,error}=await supabaseClient.from('site_content').select('content_key,content,is_published').in('content_key',['subscribe_page','announcement']);
     if(error)return;
     const records=Object.fromEntries((data||[]).filter(x=>x.is_published).map(x=>[x.content_key,x.content||{}]));
