@@ -201,6 +201,8 @@
   .admin-pick-table .pick-status{font-weight:700}
   .admin-pick-table .status-won{color:#6ed6a0}.admin-pick-table .status-lost{color:#ff8585}.admin-pick-table .status-void{color:#aab4c1}.admin-pick-table .status-pending{color:#e6c36d}
   .admin-pick-table .icon-link{white-space:nowrap}
+  [data-admin-view]{display:none !important;}
+  [data-admin-view].admin-view-active{display:block !important;}
   #publicPickEditor[hidden]{display:none}
   @media(max-width:760px){.admin-pick-table thead{display:none}.admin-pick-table,.admin-pick-table tbody,.admin-pick-table tr,.admin-pick-table td{display:block;width:100%}.admin-pick-table tr{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.10)}.admin-pick-table td{display:flex;justify-content:space-between;gap:12px;border:0;padding:5px 2px}.admin-pick-table td:first-child{display:block}.admin-pick-table td:before{content:attr(data-label);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8491a2}.admin-pick-table td:first-child:before{display:none}.admin-pick-table .admin-pick-action{justify-content:flex-end}}
 
@@ -226,14 +228,14 @@
     <div class="brand-lockup"><div class="brand-mark">V</div><div><div class="brand-name">VORSCORE</div><div class="brand-caption">Control room</div></div></div>
     <div class="nav-caption">Workspace</div>
     <nav class="admin-nav">
-      <a href="#overviewPanel" class="active"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></a>
-      <a href="#matchPanel"><span class="nav-icon">＋</span><span class="nav-label">Manual fixture picks</span></a>
-      <a href="#livePicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></a>
-      <a href="#draftsPanel"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></a>
-      <a href="#featuredPickPanel"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></a>
-      <a href="#publicPicksPanel"><span class="nav-icon">▤</span><span class="nav-label">Public predictions</span></a>
-      <a href="#accumulatorsPanel"><span class="nav-icon">▣</span><span class="nav-label">Accumulators</span></a>
-      <a href="#blogPanel"><span class="nav-icon">▧</span><span class="nav-label">Blog studio</span></a>
+      <a href="#overviewPanel" class="active" data-admin-tab="overview"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></a>
+      <a href="#matchPanel" data-admin-tab="fixtures"><span class="nav-icon">＋</span><span class="nav-label">Manual fixture picks</span></a>
+      <a href="#livePicksPanel" data-admin-tab="published"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></a>
+      <a href="#draftsPanel" data-admin-tab="drafts"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></a>
+      <a href="#featuredPickPanel" data-admin-tab="featured"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></a>
+      <a href="#publicPicksPanel" data-admin-tab="predictions"><span class="nav-icon">▤</span><span class="nav-label">Public predictions</span></a>
+      <a href="#accumulatorsPanel" data-admin-tab="accumulators"><span class="nav-icon">▣</span><span class="nav-label">Accumulators</span></a>
+      <a href="#blogPanel" data-admin-tab="blog"><span class="nav-icon">▧</span><span class="nav-label">Blog studio</span></a>
     </nav>
     <div class="sidebar-foot">ADMIN CONSOLE<br><span style="color:#d3a94e">●</span> Secure workspace</div>
   </aside>
@@ -252,7 +254,7 @@
   </div>
 
 
-  <section class="panel overview-panel" id="overviewPanel">
+  <section class="panel overview-panel" id="overviewPanel" data-admin-view="overview">
     <div class="overview-head"><div><div class="eyebrow">Workspace overview</div><div class="overview-title">Good to see you. Here's the matchday picture.</div><div class="overview-note" id="overviewDate">Live operational snapshot · loading data</div></div><button class="diagnostic-btn" id="refreshOverviewBtn" type="button" style="margin:0;width:auto">↻ Refresh</button></div>
     <div class="metric-grid">
       <div class="metric-card"><div class="metric-label">Public picks · today</div><div class="metric-value" id="metricPublished">—</div><div class="metric-foot">Records on the public prediction board</div></div>
@@ -263,7 +265,7 @@
     <div class="quick-actions"><a class="primary" href="#publicPicksPanel">Manage public picks</a><a href="#accumulatorsPanel">Manage accumulators</a><a href="#draftsPanel">Review drafts</a><a href="#blogPanel">Write an article</a></div>
   </section>
 
-  <div class="panel" id="featuredPickPanel">
+  <div class="panel" id="featuredPickPanel" data-admin-view="featured">
     <h2>Homepage featured pick</h2>
     <p class="blog-help">Automatic mode features the highest-confidence published pick across all markets. Select another pick to override it.</p>
     <label for="featuredPickSelect">Today's featured prediction</label>
@@ -275,7 +277,7 @@
     <div id="featuredPickStatus" class="status-msg" aria-live="polite">Loading today's published picks…</div>
   </div>
 
-  <div class="panel" id="publicPicksPanel">
+  <div class="panel" id="publicPicksPanel" data-admin-view="predictions">
     <div class="overview-head"><div><div class="eyebrow">Live public data</div><h2 style="margin:0">Public predictions</h2><div class="overview-note" id="publicPicksMeta">Loading the exact public selection board</div></div><div class="date-actions"><div><label for="publicPicksDate">Public board date · EAT</label><input id="publicPicksDate" type="date" disabled></div><button class="today-btn" id="publicPicksRefresh" type="button">Refresh board</button></div></div>
     <div id="publicFeaturedPreview" class="admin-public-featured"><div class="empty-state">Loading homepage top pick…</div></div>
     <div class="market-tabs-wrap admin-market-tabs-wrap"><div class="market-tabs" id="publicMarketTabs" role="tablist" aria-label="Public prediction markets"></div></div>
@@ -295,7 +297,7 @@
     </div>
   </div>
 
-  <div class="panel" id="accumulatorsPanel">
+  <div class="panel" id="accumulatorsPanel" data-admin-view="accumulators">
     <div class="overview-head"><div><div class="eyebrow">Free and VIP products</div><h2 style="margin:0">Accumulators</h2><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div><button class="today-btn" id="accRefresh" type="button">Refresh</button></div>
     <div class="table-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Audience</th><th>Publication</th><th>Result</th><th>Odds / target</th><th></th></tr></thead><tbody id="accRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
     <div class="panel" id="accumulatorEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
@@ -316,7 +318,7 @@
     </div>
   </div>
 
-  <div class="panel" id="matchPanel">
+  <div class="panel" id="matchPanel" data-admin-view="fixtures">
     <h2 id="formTitle">Add a prediction</h2>
     <div class="grid">
       <div class="span3"><label for="fixture-search">Find a cached fixture</label><div class="autocomplete-wrapper"><input id="fixture-search" type="text" placeholder="Search team, league, or country..." autocomplete="off"><div id="fixture-suggestions" class="suggestions" role="listbox"></div></div><button class="btn-save" id="searchFixturesBtn" type="button">Search fixtures</button><div id="fixtureSearchStatus" class="status-msg" aria-live="polite"></div><div id="fixture-results" class="fixture-results"></div><div id="selectedFixture" class="selected-fixture"></div><input type="hidden" id="fixture-id"><input type="hidden" id="home-team"><input type="hidden" id="away-team"><input type="hidden" id="league-name"><input type="hidden" id="kickoff-time"></div>
@@ -361,7 +363,7 @@
     <div class="status-msg" id="formStatus"></div>
   </div>
 
-  <div class="panel" id="livePicksPanel">
+  <div class="panel" id="livePicksPanel" data-admin-view="published">
     <h2>Legacy fixture predictions</h2>
     <p class="blog-help">These records live in the separate predictions table and are not the public daily board. Use Public predictions above to edit the records shown on the homepage board and results archive.</p>
     <div class="date-actions">
@@ -374,7 +376,7 @@
     </table>
   </div>
 
-  <div class="panel" id="draftsPanel">
+  <div class="panel" id="draftsPanel" data-admin-view="drafts">
     <h2>Draft picks</h2>
     <p class="blog-help">Legacy drafts in the separate predictions table. These are not the public daily-picks feed. View legacy results in <a href="history.html" style="color:var(--gold)">Track Record</a>.</p>
     <table>
@@ -383,7 +385,7 @@
     </table>
   </div>
 
-  <div class="panel" id="blogPanel">
+  <div class="panel" id="blogPanel" data-admin-view="blog">
     <h2 id="blogFormTitle">Write a blog post</h2>
     <p class="blog-help">Drafts stay private. Publishing a new post automatically puts it in the latest cards; older published posts move to Archives on the public site.</p>
     <div class="grid">
@@ -404,7 +406,7 @@
     <div class="status-msg" id="blogFormStatus"></div>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="blogPostsPanel" data-admin-view="blog">
     <h2>All blog posts</h2>
     <div class="blog-table-wrap">
       <table>
@@ -629,10 +631,45 @@
     }
   }
   document.getElementById('refreshOverviewBtn').addEventListener('click',loadOverviewStats);
-  document.querySelectorAll('.admin-nav a').forEach(link=>link.addEventListener('click',()=>{
-    document.querySelectorAll('.admin-nav a').forEach(item=>item.classList.remove('active'));
-    link.classList.add('active');
+  const adminViewTitles = {
+    overview:['Overview','Live operational snapshot'],
+    fixtures:['Manual fixture picks','Find fixtures and create or edit legacy fixture predictions'],
+    published:['Published picks','Review legacy fixture predictions currently marked as published'],
+    drafts:['Drafts','Review and publish legacy prediction drafts'],
+    featured:['Homepage feature','Choose the pick highlighted on the public homepage'],
+    predictions:['Public predictions','Manage the exact daily prediction board shown to visitors'],
+    accumulators:['Accumulators','Manage free and VIP accumulator products'],
+    blog:['Blog studio','Write, edit and manage blog drafts and published articles']
+  };
+  function switchAdminTab(tab, updateHash=true){
+    if(!adminViewTitles[tab]) tab='overview';
+    document.querySelectorAll('[data-admin-view]').forEach(panel=>{
+      const active=panel.dataset.adminView===tab;
+      panel.classList.toggle('admin-view-active',active);
+      panel.setAttribute('aria-hidden',String(!active));
+    });
+    document.querySelectorAll('.admin-nav a[data-admin-tab]').forEach(link=>{
+      const active=link.dataset.adminTab===tab;
+      link.classList.toggle('active',active);
+      if(active) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+    });
+    const [title,subtitle]=adminViewTitles[tab];
+    const heading=document.querySelector('.topbar h1');
+    const sub=document.querySelector('.topbar .sub');
+    if(heading) heading.innerHTML='VorScore <span class="gold">Admin</span> <span style="color:#8290a3;font-size:14px;font-weight:600">/ '+title+'</span>';
+    if(sub) sub.textContent=subtitle;
+    if(updateHash) history.replaceState(null,'','#'+tab);
+    window.currentAdminTab=tab;
+  }
+  document.querySelectorAll('#dash a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
+    const targetId=link.getAttribute('href').slice(1);
+    const target=document.getElementById(targetId);
+    const tab=link.dataset.adminTab || target?.dataset.adminView;
+    if(!tab) return;
+    event.preventDefault();
+    switchAdminTab(tab);
   }));
+  switchAdminTab(location.hash.slice(1) || 'overview',false);
 
   function showDash(){
     document.getElementById('loginBox').style.display = 'none';
@@ -827,6 +864,7 @@
     document.getElementById('fixture-suggestions').innerHTML = '';
     document.getElementById('selectedFixture').textContent = `Selected: ${selectedFixture.home_team} vs ${selectedFixture.away_team} · ${selectedFixture.league || 'Competition'} · Fixture ${selectedFixture.fixture_id}`;
     showSearchMessage(`Selected: ${selectedFixture.home_team} vs ${selectedFixture.away_team}`, 'success');
+    switchAdminTab('fixtures');
     document.getElementById('matchPanel').scrollIntoView({ behavior:'smooth', block:'start' });
   }
 
