@@ -111,8 +111,9 @@
     if(!Number.isFinite(payload.confidence)||payload.confidence<0||payload.confidence>100)issues.push('Confidence must be between 0 and 100.');
     if(!marketOrder.includes(payload.market_key))issues.push('Choose a valid public market.');
     const normal=v=>String(v||'').trim().toLowerCase().replace(/\\s+/g,' ');
-    const kickoffDay=payload.kickoff_at?new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(payload.kickoff_at)):'';
-    const duplicate=state.picks.find(p=>p.id!==id&&p.market_key===payload.market_key&&normal(p.home_team)===normal(payload.home_team)&&normal(p.away_team)===normal(payload.away_team)&&new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(p.kickoff_at||0))===kickoffDay);
+    const day=value=>{const stamp=Date.parse(value||'');return Number.isFinite(stamp)?new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date(stamp)):'';};
+    const kickoffDay=day(payload.kickoff_at);
+    const duplicate=state.picks.find(p=>p.id!==id&&p.market_key===payload.market_key&&normal(p.home_team)===normal(payload.home_team)&&normal(p.away_team)===normal(p.away_team)&&day(p.kickoff_at)===kickoffDay);
     if(duplicate)issues.push('This fixture already has a selection in '+(marketLabels[payload.market_key]||payload.market_key)+'.');
     return issues;
   }
