@@ -190,15 +190,17 @@
     if(!row||row.audience!=='vip'||!['vip_doubles','vip_rollover'].includes(row.product_key)||row.publication_status!=='published'){status('accManualStatus','Select a published VIP Double or Rollover first.');return;}
     const original=Array.isArray(row.selections)?row.selections:[];
     const now=new Date().toISOString();
-    const legs=original.map((leg,i)=>{
+    let legs;
+    try{legs=original.map((leg,i)=>{
       const result=$('accManualLegs').querySelector('[data-manual-result="'+i+'"]').value;
       const homeValue=$('accManualLegs').querySelector('[data-manual-home="'+i+'"]').value;
       const awayValue=$('accManualLegs').querySelector('[data-manual-away="'+i+'"]').value;
+      if((homeValue==='')!==(awayValue===''))throw new Error('Enter both scores for a fixture, or leave both blank.');
       const next={...leg,result_status:result,settlement_source:'admin_manual',settled_at:result==='pending'?null:now};
       if(homeValue!==''&&awayValue!==''){next.final_home_score=Number(homeValue);next.final_away_score=Number(awayValue);}
       else {delete next.final_home_score;delete next.final_away_score;}
       return next;
-    });
+    });}catch(error){status('accManualStatus',error.message||String(error));return;}
     if(!legs.length||legs.some(x=>!['won','lost','void'].includes(String(x.result_status)))){status('accManualStatus','Set every selection to Won, Lost or Void before confirming.');return;}
     if(legs.some(x=>(x.final_home_score!==undefined&&(!Number.isInteger(x.final_home_score)||x.final_home_score<0))||(x.final_away_score!==undefined&&(!Number.isInteger(x.final_away_score)||x.final_away_score<0)))){status('accManualStatus','Scores must be whole numbers of zero or more.');return;}
     const states=legs.map(x=>x.result_status);
