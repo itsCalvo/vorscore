@@ -128,12 +128,14 @@
     button.disabled=true;button.textContent='Evaluating model fixtures…';
     try{
       if(date<today())throw new Error('Historical dates cannot be generated. Choose today or a future date.');
-      state.date=date;state.double=[];state.rollover=[];state.saved={};state.dirty={vip_doubles:true,vip_rollover:true};
+      state.date=date;state.double=[];state.rollover=[];state.dirty={vip_doubles:false,vip_rollover:false};
       await loadFixtures(date);
+      await loadSavedRows();
       if(state.feedAge===null||state.feedAge>168)throw new Error('Football-Charts feed is stale or unavailable. Refresh the fixture/model feed before generating.');
       if(!state.matches.length)throw new Error('No upcoming fixtures passed the model freshness and quality checks. No selections were fabricated.');
       const d=buildDouble(state.matches),r=buildRollover(state.matches);
       state.double=d.picks;state.rollover=r.picks;state.doubleRule=d.rule;state.rolloverRule=r.rule;
+      state.dirty={vip_doubles:true,vip_rollover:true};
       renderAll();
       setStatus('Generated from '+state.matches.length+' eligible fixtures · feed age '+state.feedAge.toFixed(1)+'h · '+date+' EAT. Review/edit, save, then post.',true);
     }catch(e){state.double=[];state.rollover=[];renderAll();setStatus(e.message||String(e));}
