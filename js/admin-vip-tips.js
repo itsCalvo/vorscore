@@ -142,7 +142,7 @@
   async function saveProduct(product){
     const legs=product==='vip_doubles'?state.double:state.rollover,existing=state.saved[product];
     if(!valid(product,legs)){setStatus(product==='vip_doubles'?'VIP Double needs exactly two HOME wins and one Over 1.5 selection.':'Rollover needs 1–3 Over 1.5 selections.');return;}
-    if(existing?.result_status!=='pending'){setStatus('Settled records cannot be edited.');return;}
+    if(existing && existing.result_status!=='pending'){setStatus('Settled records cannot be edited.');return;}
     const title=product==='vip_doubles'?'VIP Double':'VIP Rollover';
     const payload={prediction_date:state.date,product_key:product,audience:'vip',title,selections:legs,combined_odds:null,target_odds:null,publication_status:existing?.publication_status==='published'?'published':'draft',result_status:'pending',notes:'[ADMIN-EDITED] Reviewed and edited in VIP Tips Studio. Model confidence only; bookmaker odds are not attached.',published_at:existing?.published_at||null,settled_at:null};
     const button=$(product==='vip_doubles'?'vipSaveDouble':'vipSaveRollover');button.disabled=true;button.textContent='Saving…';
@@ -164,8 +164,9 @@
       if(sessionError||!session?.access_token)throw new Error('Admin session expired. Sign in again.');
       const response=await fetch(SUPABASE_URL+'/functions/v1/vip-admin-publish',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({date:state.date,products})});
       const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data?.ok)throw new Error((data?.results||[]).map(x=>x.product+': '+x.error).join(' · ')||data?.error||'VIP Telegram posting failed.');
-      await loadSavedRows();
+      const posted=(data?.results||[]).some(x=>x.status==='posted');
+      if(posted)await loadSavedRows();
+      if(!response.ok||!data?.ok)throw new Error((data?.results||[]).map(x=>x.status==='posted'?(x.product+': posted'):x.product+': '+x.error).join(' · ')||data?.error||'VIP Telegram posting failed.');
       setStatus(data.results.map(x=>(x.product==='vip_doubles'?'VIP Double':'VIP Rollover')+': '+x.status+' ('+x.selections+' picks)').join(' · '),true);
     }catch(e){setStatus(e.message||String(e));}
     finally{[...buttons,all].forEach(b=>{if(b){b.disabled=false;b.textContent=b.dataset.oldText||'Post to VIP Telegram';}});renderAll();}
