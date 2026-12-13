@@ -140,7 +140,7 @@
     const date=$('vipTipsDate').value || nowEatDate();
     const button=$('vipGenerateBtn'); button.disabled=true; button.textContent='Evaluating model fixtures…';
     $('vipSaveDouble').disabled=true; $('vipSaveRollover').disabled=true;
-    state.date=date; state.double=[]; state.rollover=[];
+    state.date=date; state.double=[]; state.rollover=[]; await loadSavedRows();
     try {
       if(date<nowEatDate()) throw new Error('Historical dates cannot be generated. Choose today or a future date.');
       const now=new Date(), end=eatDayEnd(date);
@@ -168,8 +168,8 @@
       setStatus('Generated '+matches.length+' eligible fixtures · feed age '+feedAge.toFixed(1)+'h · '+date+' EAT.',true);
     } catch(error) {
       render('vipDoublePreview','vipDoubleCount',[],'Could not generate VIP Double.');
-      render('vipRolloverPreview','vipRolloverCount',[],NO_PICKS);
-      $('vipDoubleRule').textContent='Not generated'; $('vipRolloverRule').textContent=NO_PICKS;
+      render('vipRolloverPreview','vipRolloverCount',[],'Selection data is unavailable. Refresh the model feed and try again.');
+      $('vipDoubleRule').textContent='Not generated'; $('vipRolloverRule').textContent='Not generated';
       setStatus(error.message||String(error));
     } finally { button.disabled=false; button.textContent='Generate VIP tips'; }
   }
