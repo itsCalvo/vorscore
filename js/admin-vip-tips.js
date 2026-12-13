@@ -41,8 +41,9 @@
     const dataThrough=row.model_data_through || model.data_through;
     const dataAge=ageDays(dataThrough,date);
     if(computedAge===null || computedAge>168 || dataAge===null || dataAge>7) return null;
-    const home=probability(model,'home'), over15=probability(model,'over_1.5');
-    if(home===null || over15===null) return null;
+    const home=probability(model,'home'), away=probability(model,'away'), over15=probability(model,'over_1.5');
+    const draw=probability(model,'draw');
+    if(home===null || away===null || draw===null || over15===null || home<=away || home<=draw) return null;
     return {
       fixture_id: row.slug,
       fixture_slug: row.slug,
@@ -57,6 +58,8 @@
       model_computed_at: computed,
       model_data_through: dataThrough,
       home_probability: home,
+      away_probability: away,
+      draw_probability: draw,
       over15_probability: over15,
       home_confidence: Math.round(home*100),
       over15_confidence: Math.round(over15*100),
