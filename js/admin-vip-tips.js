@@ -84,7 +84,7 @@
     $('vipManualDoubleFixture').innerHTML=options;$('vipManualRolloverFixture').innerHTML=options;
   }
   async function loadSavedRows(){
-    const {data,error}=await supabaseClient.from('daily_accumulators').select('id,prediction_date,product_key,audience,title,selections,publication_status,result_status,notes,combined_odds,published_at').eq('prediction_date',state.date).in('product_key',['vip_doubles','vip_rollover']);
+    const {data,error}=await supabaseClient.from('daily_accumulators').select('id,prediction_date,product_key,audience,title,selections,publication_status,result_status,notes,combined_odds,target_odds,published_at').eq('prediction_date',state.date).in('product_key',['vip_doubles','vip_rollover']);
     if(error)throw error;
     state.saved={};
     (data||[]).forEach(row=>{
@@ -146,7 +146,7 @@
     if(!valid(product,legs)){setStatus(product==='vip_doubles'?'VIP Double needs exactly two HOME wins and one Over 1.5 selection.':'Rollover needs 1–3 Over 1.5 selections.');return;}
     if(existing && existing.result_status!=='pending'){setStatus('Settled records cannot be edited.');return;}
     const title=product==='vip_doubles'?'VIP Double':'VIP Rollover';
-    const payload={prediction_date:state.date,product_key:product,audience:'vip',title,selections:legs,combined_odds:null,target_odds:null,publication_status:existing?.publication_status==='published'?'published':'draft',result_status:'pending',notes:'[ADMIN-EDITED] Reviewed and edited in VIP Tips Studio. Model confidence only; bookmaker odds are not attached.',published_at:existing?.published_at||null,settled_at:null};
+    const payload={prediction_date:state.date,product_key:product,audience:'vip',title,selections:legs,combined_odds:null,target_odds:existing?.target_odds??2.00,publication_status:existing?.publication_status==='published'?'published':'draft',result_status:'pending',notes:'[ADMIN-EDITED] Reviewed and edited in VIP Tips Studio. Model confidence only; bookmaker odds are not attached.',published_at:existing?.published_at||null,settled_at:null};
     const button=$(product==='vip_doubles'?'vipSaveDouble':'vipSaveRollover');button.disabled=true;button.textContent='Saving…';
     try{
       const {error}=await supabaseClient.from('daily_accumulators').upsert(payload,{onConflict:'prediction_date,product_key'});
