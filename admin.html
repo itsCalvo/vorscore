@@ -439,6 +439,7 @@
         <div class="span3"><label for="accNotes">Internal notes</label><textarea id="accNotes" rows="2"></textarea></div>
         <div class="span3"><label for="accSelections">Selections (JSON array, 2–10 legs)</label><textarea id="accSelections" class="blog-content" rows="9" spellcheck="false" placeholder='[{"home_team":"Team A","away_team":"Team B","selection":"HOME","label":"Home win","confidence":70}]'></textarea></div>
       </div>
+      <div id="accManualSettlement" class="panel" style="display:none;margin:18px 0;background:rgba(255,255,255,.025)"><div class="eyebrow">ADMIN CONTROL · VERIFIED RESULTS</div><h3 style="margin:4px 0 8px">Manual settlement</h3><p class="blog-help">Use this only after checking the final result. Set every leg to Won, Lost or Void. Scores are optional but recommended. One losing leg makes the full accumulator a MISS.</p><div id="accManualLegs" class="table-scroll"></div><div class="form-actions"><button class="btn-save" id="accManualSettleBtn" type="button">Confirm manual settlement</button></div><div id="accManualStatus" class="status-msg" aria-live="polite"></div></div>
       <div class="form-actions"><button class="btn-save" id="accSaveBtn" type="button">Save accumulator</button><button class="btn-cancel" id="accCancelBtn" type="button">New / clear</button><button class="btn-cancel" id="accDeleteBtn" type="button" style="display:none">Delete</button></div><div id="accStatus" class="status-msg" aria-live="polite"></div>
     </div>
   </div>
@@ -561,7 +562,7 @@
 
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
-<script src="js/admin-public-content.js?v=4"></script>
+<script src="js/admin-public-content.js?v=5"></script>
 <script src="js/admin-vip-tips.js?v=5"></script>
 <script src="js/admin-operations.js?v=2"></script>
 <script>
