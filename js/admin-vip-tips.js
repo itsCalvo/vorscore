@@ -201,7 +201,7 @@
   }
   async function loadSavedRows() {
     const date=state.date || $('vipTipsDate').value || nowEatDate();
-    const {data,error}=await supabaseClient.from('daily_accumulators').select('id,product_key,publication_status').eq('prediction_date',date).in('product_key',['vip_doubles','vip_rollover']);
+    const {data,error}=await supabaseClient.from('daily_accumulators').select('id,product_key,publication_status,selections,notes,combined_odds').eq('prediction_date',date).in('product_key',['vip_doubles','vip_rollover']);
     if(error) throw error;
     state.accumulatorRows={};
     (data||[]).forEach(row=>state.accumulatorRows[row.product_key]=row);
@@ -209,7 +209,26 @@
   async function loadAdminVipTips() {
     if(!$('vipTipsBuilder') || !$('vipTipsDate')) return;
     $('vipTipsDate').value=nowEatDate();
-    try { await loadSavedRows(); } catch(error) { setStatus('Could not check existing VIP records: '+(error.message||error)); }
+    state.date=$('vipTipsDate').value;
+    try {
+      await loadSavedRows();
+      const d=state.accumulatorRows?.vip_doubles;
+      const r=state.accumulatorRows?.vip_rollover;
+      if(d?.publication_status==='published' && Array.isArray(d.selections) && d.selections.length) {
+        state.double=d.selections; state.doubleRule='Automatically published daily';
+        render('vipDoublePreview','vipDoubleCount',state.double,'No VIP Double has been published.');
+        $('vipDoubleRule').textContent='Published automatically · '+state.double.length+' selections';
+        $('vipSaveDouble').disabled=true;
+      }
+      if(r?.publication_status==='published' && Array.isArray(r.selections) && r.selections.length) {
+        state.rollover=r.selections; state.rolloverRule='Automatically published daily';
+        render('vipRolloverPreview','vipRolloverCount',state.rollover,'No Rollover picks published.');
+        $('vipRolloverRule').textContent='Published automatically · '+state.rollover.length+' selections';
+        $('vipSaveRollover').disabled=true;
+      }
+      if(d?.publication_status==='published' || r?.publication_status==='published') setStatus('Automatically generated records loaded for '+state.date+'. Daily publishing target: 10:15 EAT.',true);
+      else setStatus('Automatic VIP generation is scheduled daily for 10:15 EAT. Manual generation remains available.');
+    } catch(error) { setStatus('Could not check existing VIP records: '+(error.message||error)); }
   }
   $('vipGenerateBtn').addEventListener('click',generate);
   $('vipSaveDouble').addEventListener('click',()=>saveDraft('vip_doubles',state.double,state.doubleRule));
