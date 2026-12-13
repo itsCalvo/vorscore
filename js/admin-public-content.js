@@ -282,7 +282,7 @@
   $('accSaveBtn').addEventListener('click',async()=>{
     let selections;
     try{selections=JSON.parse($('accSelections').value);}catch(_){status('accStatus','Selections must be valid JSON.');return;}
-    if(!Array.isArray(selections)||selections.length<2||selections.length>10){status('accStatus','An accumulator needs between 2 and 10 selections.');return;}
+    const selectedProduct=$('accProduct').value;const minSelections=selectedProduct==='vip_rollover'?1:2;const maxSelections=['vip_doubles','vip_rollover'].includes(selectedProduct)?3:10;if(!Array.isArray(selections)||selections.length<minSelections||selections.length>maxSelections){status('accStatus',selectedProduct==='vip_rollover'?'Rollover needs 1–3 selections.':selectedProduct==='vip_doubles'?'VIP Double needs exactly 3 selections.':'An accumulator needs between 2 and 10 selections.');return;}if(selectedProduct==='vip_doubles'&&selections.length!==3){status('accStatus','VIP Double needs exactly 3 selections.');return;}
     const targetInput=$('accTarget').value.trim();
     const target=targetInput===''?null:Number(targetInput);
     if(targetInput!==''&&(!Number.isFinite(target)||target<=1)){status('accStatus','Target odds must be greater than 1.');return;}
