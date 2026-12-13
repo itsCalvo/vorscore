@@ -43,7 +43,7 @@
     if(computedAge===null || computedAge>168 || dataAge===null || dataAge>7) return null;
     const home=probability(model,'home'), away=probability(model,'away'), over15=probability(model,'over_1.5');
     const draw=probability(model,'draw');
-    if(home===null || away===null || draw===null || over15===null || home<=away || home<=draw) return null;
+    if(home===null || away===null || draw===null || over15===null) return null;
     return {
       fixture_id: row.slug,
       fixture_slug: row.slug,
@@ -60,6 +60,7 @@
       home_probability: home,
       away_probability: away,
       draw_probability: draw,
+      is_home_top: home>away && home>draw,
       over15_probability: over15,
       home_confidence: Math.round(home*100),
       over15_confidence: Math.round(over15*100),
@@ -93,7 +94,7 @@
   }
   function rank(a,b,key) { return b[key]-a[key] || b.kickoff_at.localeCompare(a.kickoff_at); }
   function buildDouble(matches) {
-    const homes=matches.filter(m=>m.home_probability!==null).sort((a,b)=>rank(a,b,'home_probability')).slice(0,2).map(m=>legFrom(m,'HOME'));
+    const homes=matches.filter(m=>m.is_home_top).sort((a,b)=>rank(a,b,'home_probability')).slice(0,2).map(m=>legFrom(m,'HOME'));
     const overs=matches.filter(m=>m.over15_probability!==null).sort((a,b)=>rank(a,b,'over15_probability'));
     if(overs.length) homes.push(legFrom(overs[0],'OVER_1_5'));
     return {picks:homes,rule:'Top 2 HOME probabilities + top Over 1.5 probability'};
