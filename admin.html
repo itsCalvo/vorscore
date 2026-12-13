@@ -358,17 +358,53 @@
 
     <section class="vip-builder" id="vipTipsBuilder">
     <div class="vip-builder-head">
-      <div><div class="eyebrow">MODEL-DRIVEN SELECTIONS</div><h3>VIP Tips Builder</h3><p class="blog-help">Daily VIP Double and Rollover are generated and posted automatically at 10:15 EAT. You can still run a manual preview when needed.</p></div>
+      <div><div class="eyebrow">MODEL-DRIVEN + MANUAL CONTROL</div><h3>VIP Tips Studio</h3><p class="blog-help">Generate picks from the agreed confidence formula, edit or manually select fixtures, save a draft, then post to the private VIP Telegram channel. Automatic posting runs daily at 11:00 EAT.</p></div>
       <div class="vip-builder-date"><label for="vipTipsDate">Selection date (Kenya time)</label><input id="vipTipsDate" type="date"></div>
     </div>
-    <div class="vip-builder-actions"><button class="btn-save" id="vipGenerateBtn" type="button">Generate VIP tips</button><span id="vipBuilderStatus" class="blog-help" aria-live="polite">No selection generated yet.</span></div>
-    <div class="vip-builder-grid">
-      <article class="vip-builder-card"><div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 01</span><h4>VIP Double</h4><p>Two highest-confidence HOME wins + the highest Over 1.5 selection.</p></div><span class="vip-builder-count" id="vipDoubleCount">—</span></div><div id="vipDoublePreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate tips to see the proposed selections.</div></div><div class="vip-builder-foot"><span id="vipDoubleRule">3 selections · model ranked</span><button class="btn-save" id="vipSaveDouble" type="button" disabled>Save Double draft</button></div></article>
-      <article class="vip-builder-card"><div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 02</span><h4>Rollover VIP</h4><p>Over 1.5 selections using the 80%, 70% and 60% confidence tiers.</p></div><span class="vip-builder-count" id="vipRolloverCount">—</span></div><div id="vipRolloverPreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate tips to see the proposed selections.</div></div><div class="vip-builder-foot"><span id="vipRolloverRule">Up to 3 selections · tiered fallback</span><button class="btn-save" id="vipSaveRollover" type="button" disabled>Save Rollover draft</button></div></article>
+    <div class="vip-builder-actions">
+      <button class="btn-save" id="vipGenerateBtn" type="button">Generate from formula</button>
+      <button class="btn-save vip-post-all" id="vipPublishAllBtn" type="button">Post all saved VIP tips now</button>
+      <span id="vipBuilderStatus" class="blog-help" aria-live="polite">Load today's saved selections or generate a new set.</span>
     </div>
-    <p class="vip-builder-disclaimer">Confidence is the model's estimated probability, not bookmaker odds or a guarantee. Combined bookmaker odds remain unset until an odds provider is connected and prices are verified.</p>
+    <div class="vip-builder-grid">
+      <article class="vip-builder-card">
+        <div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 01</span><h4>VIP Double</h4><p>Two highest-confidence HOME wins + the highest Over 1.5 selection.</p></div><span class="vip-builder-count" id="vipDoubleCount">—</span></div>
+        <div id="vipDoublePreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate or load saved selections.</div></div>
+        <div class="vip-manual-add">
+          <label for="vipManualDoubleFixture">Manually add a fixture</label>
+          <div class="vip-manual-controls"><select id="vipManualDoubleFixture"><option value="">Choose an eligible fixture</option></select><select id="vipManualDoubleMarket"><option value="HOME">Home win</option><option value="OVER_1_5">Over 1.5 goals</option></select><button type="button" id="vipAddDoublePick">Add pick</button></div>
+        </div>
+        <div class="vip-builder-foot"><span id="vipDoubleRule">Exactly 3 selections · 2 HOME + 1 Over 1.5</span><div class="vip-card-actions"><button class="btn-save" id="vipSaveDouble" type="button" disabled>Save changes</button><button class="vip-post-btn" id="vipPublishDoubleBtn" type="button" disabled>Post to VIP Telegram</button></div></div>
+      </article>
+      <article class="vip-builder-card">
+        <div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 02</span><h4>Rollover VIP</h4><p>Over 1.5 selections using the agreed 80%, 75%, 70% and 60% confidence tiers.</p></div><span class="vip-builder-count" id="vipRolloverCount">—</span></div>
+        <div id="vipRolloverPreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate or load saved selections.</div></div>
+        <div class="vip-manual-add">
+          <label for="vipManualRolloverFixture">Manually add an Over 1.5 fixture</label>
+          <div class="vip-manual-controls"><select id="vipManualRolloverFixture"><option value="">Choose an eligible fixture</option></select><button type="button" id="vipAddRolloverPick">Add Over 1.5</button></div>
+        </div>
+        <div class="vip-builder-foot"><span id="vipRolloverRule">1–3 selections · tiered fallback</span><div class="vip-card-actions"><button class="btn-save" id="vipSaveRollover" type="button" disabled>Save changes</button><button class="vip-post-btn" id="vipPublishRolloverBtn" type="button" disabled>Post to VIP Telegram</button></div></div>
+      </article>
+    </div>
+    <p class="vip-builder-disclaimer">Model confidence is an estimated probability, not bookmaker odds or a guarantee. Manual picks must still be upcoming fixtures with valid model data. Posting is restricted to designated admin accounts and is logged against the VIP publication record.</p>
   </section>
   <style>
+    .vip-post-all{background:linear-gradient(135deg,#2ed695,#19a875);color:#061a12;border-color:#2ed695}
+    .vip-manual-add{padding:0 14px 14px;border-top:1px solid rgba(255,255,255,.07)}
+    .vip-manual-add label{margin:12px 0 7px}
+    .vip-manual-controls{display:flex;gap:8px;align-items:center}
+    .vip-manual-controls select{min-width:0;flex:1}
+    .vip-manual-controls button,.vip-post-btn{padding:9px 11px;border:1px solid rgba(46,214,149,.35);border-radius:9px;background:rgba(46,214,149,.12);color:#8ff0c4;font-size:11px;font-weight:800;white-space:nowrap}
+    .vip-post-btn{background:linear-gradient(135deg,#2ed695,#159b6c);color:#061a12;border-color:#2ed695}
+    .vip-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+    .vip-card-actions button:disabled,.vip-manual-controls button:disabled{opacity:.4;cursor:not-allowed}
+    .vip-edit-table{width:100%;min-width:0!important;border-collapse:collapse}
+    .vip-edit-table th,.vip-edit-table td{padding:8px 5px!important;font-size:11px}
+    .vip-edit-table select{width:100%;min-width:0;padding:7px 6px;font-size:11px}
+    .vip-edit-table .vip-remove{padding:5px 8px;border:1px solid rgba(255,93,93,.25);background:rgba(255,93,93,.08);color:#ff9999;border-radius:7px;font-size:10px}
+    .vip-edit-table .vip-conf{font-weight:800;color:var(--green);white-space:nowrap}
+    .vip-builder-foot{flex-wrap:wrap}
+    @media(max-width:760px){.vip-manual-controls{align-items:stretch;flex-direction:column}.vip-manual-controls button{width:100%}.vip-card-actions{width:100%}.vip-card-actions button{flex:1}.vip-edit-table th:nth-child(2){width:34%}.vip-edit-table th:nth-child(3){width:27%}}
     .vip-builder{margin:18px 0 24px;padding:20px;border:1px solid rgba(240,180,60,.24);border-radius:16px;background:linear-gradient(145deg,rgba(240,180,60,.075),rgba(255,255,255,.018))}
     .vip-builder-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.vip-builder-head h3{margin:0;font-size:20px}.vip-builder-head p{margin:6px 0 0}
     .vip-builder-date{min-width:190px}.vip-builder-date label{margin-top:0}
@@ -526,7 +562,7 @@
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
 <script src="js/admin-public-content.js?v=4"></script>
-<script src="js/admin-vip-tips.js?v=2"></script>
+<script src="js/admin-vip-tips.js?v=3"></script>
 <script src="js/admin-operations.js?v=2"></script>
 <script>
   let editingId = null;
