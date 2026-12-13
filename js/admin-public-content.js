@@ -261,7 +261,7 @@
     const issues=[];
     const vip=['vip_doubles','vip_rollover'].includes(payload.product_key);
     if(payload.audience!==(vip?'vip':'free'))issues.push('Audience must match the selected product (VIP or free).');
-    if(!Array.isArray(payload.selections)||payload.selections.length<2||payload.selections.length>10)issues.push('A published accumulator needs 2–10 selections.');
+    const minSelections=payload.product_key==='vip_rollover'?1:2;const maxSelections=['vip_doubles','vip_rollover'].includes(payload.product_key)?3:10;if(!Array.isArray(payload.selections)||payload.selections.length<minSelections||payload.selections.length>maxSelections)issues.push(payload.product_key==='vip_rollover'?'A published Rollover needs 1–3 selections.':payload.product_key==='vip_doubles'?'VIP Double must contain exactly 3 selections.':'A published accumulator needs 2–10 selections.');if(payload.product_key==='vip_doubles'&&payload.selections.length!==3)issues.push('VIP Double must contain exactly 3 selections.');
     if(!Number.isFinite(Number(payload.combined_odds))||Number(payload.combined_odds)<=1)issues.push('Enter valid combined odds greater than 1 before publishing.');
     const seen=new Set();
     (payload.selections||[]).forEach((leg,index)=>{
@@ -271,7 +271,7 @@
       const kickoff=leg.kickoff_at||leg.kickoff_time;
       if(!kickoff||!Number.isFinite(Date.parse(kickoff)))issues.push(label+': a valid kickoff timestamp is required.');
       if(leg.confidence!==undefined&&leg.confidence!==null&&(!Number.isFinite(Number(leg.confidence))||Number(leg.confidence)<0||Number(leg.confidence)>100))issues.push(label+': confidence must be between 0 and 100.');
-      const key=leg.fixture_id!=null?'fixture:'+leg.fixture_id:leg.match_id!=null?'match:'+leg.match_id:'teams:'+String(leg.home_team||'').trim().toLowerCase()+'|'+String(leg.away_team||'').trim().toLowerCase();
+      const fixtureKey=leg.fixture_id!=null?'fixture:'+leg.fixture_id:leg.match_id!=null?'match:'+leg.match_id:'teams:'+String(leg.home_team||'').trim().toLowerCase()+'|'+String(leg.away_team||'').trim().toLowerCase();const marketKey=String(leg.market||leg.market_label||leg.selection||'').trim().toLowerCase();const key=fixtureKey+'::'+marketKey;
       if(seen.has(key))issues.push(label+': duplicate fixture in this accumulator.');
       seen.add(key);
     });
@@ -283,8 +283,10 @@
     let selections;
     try{selections=JSON.parse($('accSelections').value);}catch(_){status('accStatus','Selections must be valid JSON.');return;}
     if(!Array.isArray(selections)||selections.length<2||selections.length>10){status('accStatus','An accumulator needs between 2 and 10 selections.');return;}
-    const target=Number($('accTarget').value);
-    if(!Number.isFinite(target)||target<=1){status('accStatus','Target odds must be greater than 1.');return;}
+    const targetInput=$('accTarget').value.trim();
+    const target=targetInput===''?null:Number(targetInput);
+    if(targetInput!==''&&(!Number.isFinite(target)||target<=1)){status('accStatus','Target odds must be greater than 1.');return;}
+    if($('accProduct').value!=='vip_rollover'&&target===null){status('accStatus','Enter target odds greater than 1 for this product.');return;}
     const odds=$('accOdds').value===''?null:Number($('accOdds').value);
     if(odds!==null&&(!Number.isFinite(odds)||odds<=1)){status('accStatus','Combined odds must be greater than 1.');return;}
     const publication=$('accPublication').value;
