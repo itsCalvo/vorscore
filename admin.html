@@ -356,7 +356,35 @@
   <div class="panel" id="accumulatorsPanel" data-admin-view="accumulators">
     <div class="overview-head"><div><div class="eyebrow">Free and VIP products</div><h2 style="margin:0">Accumulators</h2><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div><button class="today-btn" id="accRefresh" type="button">Refresh</button></div>
 
-    <div class="acc-preview-head"><div><p class="eyebrow">PUBLIC SITE PREVIEW</p><h3>Strategy desk · product cards</h3><p class="blog-help">This preview uses the same published accumulator records and fallback selection logic as products.html.</p></div><div class="acc-preview-date"><label for="accPreviewDate">Preview date (Kenya time)</label><input id="accPreviewDate" type="date"></div></div>
+    <section class="vip-builder" id="vipTipsBuilder">
+    <div class="vip-builder-head">
+      <div><div class="eyebrow">MODEL-DRIVEN SELECTIONS</div><h3>VIP Tips Builder</h3><p class="blog-help">Generate VIP Double and Rollover from all eligible upcoming model fixtures. Review first, then save as a draft.</p></div>
+      <div class="vip-builder-date"><label for="vipTipsDate">Selection date (Kenya time)</label><input id="vipTipsDate" type="date"></div>
+    </div>
+    <div class="vip-builder-actions"><button class="btn-save" id="vipGenerateBtn" type="button">Generate VIP tips</button><span id="vipBuilderStatus" class="blog-help" aria-live="polite">No selection generated yet.</span></div>
+    <div class="vip-builder-grid">
+      <article class="vip-builder-card"><div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 01</span><h4>VIP Double</h4><p>Two highest-confidence HOME wins + the highest Over 1.5 selection.</p></div><span class="vip-builder-count" id="vipDoubleCount">—</span></div><div id="vipDoublePreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate tips to see the proposed selections.</div></div><div class="vip-builder-foot"><span id="vipDoubleRule">3 selections · model ranked</span><button class="btn-save" id="vipSaveDouble" type="button" disabled>Save Double draft</button></div></article>
+      <article class="vip-builder-card"><div class="vip-builder-card-head"><div><span class="acc-kicker">VIP PRODUCT 02</span><h4>Rollover VIP</h4><p>Over 1.5 selections using the 80%, 70% and 60% confidence tiers.</p></div><span class="vip-builder-count" id="vipRolloverCount">—</span></div><div id="vipRolloverPreview" class="vip-builder-preview"><div class="admin-acc-empty">Generate tips to see the proposed selections.</div></div><div class="vip-builder-foot"><span id="vipRolloverRule">Up to 3 selections · tiered fallback</span><button class="btn-save" id="vipSaveRollover" type="button" disabled>Save Rollover draft</button></div></article>
+    </div>
+    <p class="vip-builder-disclaimer">Confidence is the model's estimated probability, not bookmaker odds or a guarantee. Combined bookmaker odds remain unset until an odds provider is connected and prices are verified.</p>
+  </section>
+  <style>
+    .vip-builder{margin:18px 0 24px;padding:20px;border:1px solid rgba(240,180,60,.24);border-radius:16px;background:linear-gradient(145deg,rgba(240,180,60,.075),rgba(255,255,255,.018))}
+    .vip-builder-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.vip-builder-head h3{margin:0;font-size:20px}.vip-builder-head p{margin:6px 0 0}
+    .vip-builder-date{min-width:190px}.vip-builder-date label{margin-top:0}
+    .vip-builder-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}
+    .vip-builder-actions .btn-save{padding:10px 15px}.vip-builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .vip-builder-card{min-width:0;border:1px solid var(--border);border-radius:14px;background:rgba(5,12,21,.45);overflow:hidden}
+    .vip-builder-card-head{display:flex;justify-content:space-between;gap:12px;padding:16px 16px 12px}.vip-builder-card-head h4{margin:4px 0;font-size:16px}.vip-builder-card-head p{margin:0;color:var(--text-dim);font-size:12px;line-height:1.5}
+    .vip-builder-count{flex:none;color:var(--gold);font-size:12px;font-weight:800}.vip-builder-preview{padding:0 14px 12px;min-height:100px}
+    .vip-builder-preview table{min-width:0;font-size:12px}.vip-builder-preview th,.vip-builder-preview td{padding:9px 6px}
+    .vip-builder-preview small{display:block;color:var(--text-dim);margin-top:3px}.vip-builder-confidence{color:var(--green);font-weight:800;white-space:nowrap}
+    .vip-builder-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--text-dim)}
+    .vip-builder-foot .btn-save{padding:8px 10px;font-size:11px;white-space:nowrap}.vip-builder-foot button:disabled{opacity:.4;cursor:not-allowed}
+    .vip-builder-disclaimer{margin:14px 0 0;color:#8795a8;font-size:11px;line-height:1.5}
+    @media(max-width:760px){.vip-builder-head{display:block}.vip-builder-date{margin-top:12px}.vip-builder-grid{grid-template-columns:1fr}.vip-builder{padding:15px}.vip-builder-foot{align-items:flex-start;flex-direction:column}}
+  </style>
+  <div class="acc-preview-head"><div><p class="eyebrow">PUBLIC SITE PREVIEW</p><h3>Strategy desk · product cards</h3><p class="blog-help">This preview uses the same published accumulator records and fallback selection logic as products.html.</p></div><div class="acc-preview-date"><label for="accPreviewDate">Preview date (Kenya time)</label><input id="accPreviewDate" type="date"></div></div>
     <div id="accPublicPreview" class="admin-acc-preview"><div class="empty-state">Loading the public product cards…</div></div>
     <div id="accPreviewStatus" class="blog-help" aria-live="polite"></div>
     <div class="overview-head" style="margin-top:26px"><div><div class="eyebrow">CONTENT RECORDS</div><h3 style="margin:0">All accumulator records</h3><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div></div>
@@ -498,6 +526,7 @@
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
 <script src="js/admin-public-content.js?v=3"></script>
+<script src="js/admin-vip-tips.js?v=1"></script>
 <script src="js/admin-operations.js?v=2"></script>
 <script>
   let editingId = null;
@@ -780,6 +809,7 @@
     loadBlogPosts();
     loadFeaturedPickSettings();
     loadPublicContentAdmin();
+    if(window.loadAdminVipTips) window.loadAdminVipTips();
     if(window.loadAdminOperations) loadAdminOperations();
     initializeFixtureAutocomplete();
   }
