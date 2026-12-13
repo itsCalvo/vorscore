@@ -158,6 +158,7 @@
     $('accPublication').value='draft';$('accResult').value='pending';$('accNotes').value='';
     $('accSelections').value='[]';$('accEditorTitle').textContent='Create accumulator';
     $('accSaveBtn').textContent='Save accumulator';$('accDeleteBtn').style.display='none';
+    $('accManualSettlement').style.display='none';$('accManualLegs').innerHTML='';$('accManualStatus').textContent='';
   }
   function editAccumulator(id){
     const row=state.accumulators.find(x=>x.id===id);if(!row)return;
@@ -169,8 +170,62 @@
     $('accNotes').value=row.notes||'';$('accSelections').value=JSON.stringify(row.selections||[],null,2);
     $('accEditorTitle').textContent='Edit '+(products[row.product_key]||row.product_key);
     $('accSaveBtn').textContent='Update accumulator';$('accDeleteBtn').style.display='inline-block';
+    renderManualSettlement(row);
     $('accumulatorEditor').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  function renderManualSettlement(row){
+    const enabled=row.audience==='vip'&&['vip_doubles','vip_rollover'].includes(row.product_key)&&row.publication_status==='published';
+    $('accManualSettlement').style.display=enabled?'block':'none';
+    if(!enabled)return;
+    const legs=Array.isArray(row.selections)?row.selections:[];
+    $('accManualLegs').innerHTML='<table class="admin-acc-legs"><thead><tr><th>Fixture / selection</th><th>Result</th><th>Home score</th><th>Away score</th></tr></thead><tbody>'+legs.map((leg,i)=>{
+      const status=['won','lost','void'].includes(String(leg.result_status||'').toLowerCase())?String(leg.result_status).toLowerCase():'pending';
+      return '<tr><td><strong>'+esc(leg.home_team||'Home')+' vs '+esc(leg.away_team||'Away')+'</strong><small>'+esc(leg.label||leg.selection||'Selection')+'</small></td><td><select data-manual-result="'+i+'"><option value="pending"'+(status==='pending'?' selected':'')+'>Pending</option><option value="won"'+(status==='won'?' selected':'')+'>Won</option><option value="lost"'+(status==='lost'?' selected':'')+'>Lost</option><option value="void"'+(status==='void'?' selected':'')+'>Void</option></select></td><td><input aria-label="Home score" data-manual-home="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_home_score??'')+'"></td><td><input aria-label="Away score" data-manual-away="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_away_score??'')+'"></td></tr>';
+    }).join('')+'</tbody></table>';
+    $('accManualSettleBtn').disabled=false;
+    $('accManualSettleBtn').textContent='Confirm manual settlement';
+  }
+  $('accManualSettleBtn').addEventListener('click',async()=>{
+    const row=state.accumulators.find(x=>x.id===state.editingAccumulatorId);
+    if(!row||row.audience!=='vip'||!['vip_doubles','vip_rollover'].includes(row.product_key)||row.publication_status!=='published'){status('accManualStatus','Select a published VIP Double or Rollover first.');return;}
+    const original=Array.isArray(row.selections)?row.selections:[];
+    const now=new Date().toISOString();
+    const legs=original.map((leg,i)=>{
+      const result=$('accManualLegs').querySelector('[data-manual-result="'+i+'"]').value;
+      const homeValue=$('accManualLegs').querySelector('[data-manual-home="'+i+'"]').value;
+      const awayValue=$('accManualLegs').querySelector('[data-manual-away="'+i+'"]').value;
+      const next={...leg,result_status:result,settlement_source:'admin_manual',settled_at:result==='pending'?null:now};
+      if(homeValue!==''&&awayValue!==''){next.final_home_score=Number(homeValue);next.final_away_score=Number(awayValue);}
+      else {delete next.final_home_score;delete next.final_away_score;}
+      return next;
+    });
+    if(!legs.length||legs.some(x=>!['won','lost','void'].includes(String(x.result_status)))){status('accManualStatus','Set every selection to Won, Lost or Void before confirming.');return;}
+    if(legs.some(x=>(x.final_home_score!==undefined&&(!Number.isInteger(x.final_home_score)||x.final_home_score<0))||(x.final_away_score!==undefined&&(!Number.isInteger(x.final_away_score)||x.final_away_score<0)))){status('accManualStatus','Scores must be whole numbers of zero or more.');return;}
+    const states=legs.map(x=>x.result_status);
+    const result=states.includes('lost')?'lost':states.every(x=>x==='void')?'void':'won';
+    const resultLabel=result==='won'?'WON':result==='lost'?'MISS':'VOID';
+    if(!confirm('Manually settle '+(products[row.product_key]||row.product_key)+' for '+row.prediction_date+' as '+resultLabel+'? This will be included in VIP performance history and a result announcement will be sent if the original tip was posted.'))return;
+    const button=$('accManualSettleBtn');button.disabled=true;button.textContent='Saving settlement…';
+    try{
+      const notes=(row.notes||'').replace(/\n?\[MANUAL SETTLEMENT[^\]]*\]/g,'');
+      const update=await supabaseClient.from('daily_accumulators').update({selections:legs,result_status:result,settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()}).eq('id',row.id).eq('publication_status','published');
+      if(update.error)throw update.error;
+      status('accManualStatus','Saved as '+resultLabel+'. Sending the VIP result announcement…',true);
+      const sessionResult=await supabaseClient.auth.getSession();
+      const accessToken=sessionResult?.data?.session?.access_token;
+      if(!accessToken)throw new Error('Settlement saved, but your admin session is unavailable. Refresh the settlement job from the backend.');
+      const response=await fetch(SUPABASE_URL+'/functions/v1/settle-daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:'{}'});
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok||body.ok===false)throw new Error('Settlement saved. Telegram announcement could not be confirmed; retry the settlement job. '+(body.error||response.status));
+      status('accManualStatus','Settlement saved as '+resultLabel+'. VIP result announcement check completed.',true);
+      await loadAccumulators();
+      if(state.accumulators.find(x=>x.id===row.id))editAccumulator(row.id);
+    }catch(error){
+      status('accManualStatus',''+(error.message||error));
+      await loadAccumulators();
+    }finally{button.disabled=false;button.textContent='Confirm manual settlement';}
+  });
+
   function accumulatorStatus(status){
     return ({won:['✓','Won','won'],lost:['✕','Lost','lost'],void:['—','Void','void']}[String(status||'').toLowerCase()]||['●','Pending','pending']);
   }
@@ -252,8 +307,9 @@
     const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).limit(100);
     if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
     state.accumulators=data||[];
-    $('accRows').innerHTML=state.accumulators.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button></td></tr>').join('')||'<tr><td colspan="7">No accumulators yet.</td></tr>';
+    $('accRows').innerHTML=state.accumulators.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button>'+(r.audience==='vip'&&['vip_doubles','vip_rollover'].includes(r.product_key)&&r.publication_status==='published'&&r.result_status==='pending'?' <button type="button" class="icon-link" data-settle-acc="'+esc(r.id)+'">Settle</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">No accumulators yet.</td></tr>';
     $('accRows').querySelectorAll('[data-edit-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.editAcc)));
+    $('accRows').querySelectorAll('[data-settle-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.settleAcc)));
     $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';
     await renderAccumulatorPreview();
   }
