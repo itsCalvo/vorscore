@@ -319,6 +319,13 @@
       <div class="metric-card"><div class="metric-label">Public picks pending</div><div class="metric-value" id="metricPending">—</div><div class="metric-foot">Published picks without verdict</div></div>
     </div>
     <div class="quick-actions"><button type="button" class="primary" data-open-admin-tab="predictions">Manage public picks</button><button type="button" data-open-admin-tab="accumulators">Manage accumulators</button><button type="button" data-open-admin-tab="drafts">Review drafts</button><button type="button" data-open-admin-tab="blog">Write an article</button></div>
+    <div class="panel" style="margin-top:18px;border:1px solid rgba(212,175,55,.28)">
+      <div class="overview-head">
+        <div><div class="eyebrow">Telegram connectivity</div><h3 style="margin:4px 0">Main group connection</h3><div class="overview-note">Send a controlled test message using your current admin session. No secret entry required.</div></div>
+        <button class="btn-save" id="testGroupConnectionBtn" type="button">Test group connection</button>
+      </div>
+      <div id="groupConnectionStatus" class="overview-note" role="status" aria-live="polite">Not tested yet.</div>
+    </div>
   </section>
 
   <div class="panel" id="featuredPickPanel" data-admin-view="featured">
@@ -1444,6 +1451,44 @@
       loadDrafts();
     }
   }, 120000);
+
+  const groupTestButton = document.getElementById('testGroupConnectionBtn');
+  if(groupTestButton){
+    groupTestButton.addEventListener('click', async () => {
+      const output = document.getElementById('groupConnectionStatus');
+      groupTestButton.disabled = true;
+      groupTestButton.textContent = 'Testing…';
+      output.textContent = 'Verifying your admin session and contacting Telegram…';
+      output.style.color = '';
+      try{
+        const { data, error } = await supabaseClient.auth.refreshSession();
+        if(error || !data.session?.access_token) throw new Error('Your admin session has expired. Log in again and retry.');
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/group-updates?mode=test-admin`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${data.session.access_token}`,
+            'apikey': SUPABASE_ANON_KEY
+          },
+          body: JSON.stringify({})
+        });
+        const result = await response.json().catch(() => ({}));
+        if(!response.ok || !result.ok){
+          const detail = result?.telegram?.description || result?.error || `HTTP ${response.status}`;
+          throw new Error(detail);
+        }
+        const messageId = result.telegram?.result?.message_id;
+        output.textContent = `Success — Telegram accepted the test message.${messageId ? ` Message ID: ${messageId}.` : ''} Check the configured main group.`;
+        output.style.color = '#16a34a';
+      }catch(error){
+        output.textContent = `Test failed: ${error.message || error}`;
+        output.style.color = '#dc2626';
+      }finally{
+        groupTestButton.disabled = false;
+        groupTestButton.textContent = 'Test group connection';
+      }
+    });
+  }
 
   checkSession();
 </script>
