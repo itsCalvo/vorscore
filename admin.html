@@ -172,6 +172,25 @@
   .btn-save,.btn-primary{border-radius:9px;box-shadow:0 5px 16px rgba(240,180,60,.12)}
   .btn-cancel,.logout,.diagnostic-btn{border-radius:9px}
   .admin-section-kicker{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:10px}
+  /* Progressive disclosure for secondary admin work */
+  .admin-fold{margin:14px 0;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(3,9,17,.22);overflow:hidden}
+  .admin-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:58px;padding:13px 16px;cursor:pointer;list-style:none;color:#e8edf4}
+  .admin-fold>summary::-webkit-details-marker{display:none}
+  .admin-fold>summary:after{content:'＋';flex:0 0 auto;color:var(--gold);font-size:18px;font-weight:500}
+  .admin-fold[open]>summary:after{content:'−'}
+  .admin-fold>summary span:first-child{display:grid;gap:4px;min-width:0}
+  .admin-fold>summary b{font-size:13px}
+  .admin-fold>summary small{font-size:11px;color:var(--text-dim);font-weight:400}
+  .admin-fold>summary .fold-state{display:none}
+  .admin-fold>summary:hover{background:rgba(255,255,255,.035)}
+  .admin-fold>summary:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+  .admin-fold[open]>summary{border-bottom:1px solid var(--border);background:rgba(255,255,255,.025)}
+  .admin-fold[open]>:not(summary){margin-left:14px;margin-right:14px}
+  .admin-fold[open]>.vip-builder{margin-top:14px;margin-bottom:14px}
+  .admin-fold[open]>.overview-head{margin-top:14px}
+  .admin-fold[open]>.table-scroll{margin-bottom:14px}
+  @media(max-width:560px){.admin-fold>summary{padding:12px}.admin-fold[open]>:not(summary){margin-left:9px;margin-right:9px}}
+
   #livePicksPanel,#draftsPanel,#blogPanel{overflow:hidden}
   @media(max-width:900px){#dash{padding-left:0}.admin-sidebar{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-bottom:18px;padding:12px}.brand-lockup{padding-bottom:12px}.nav-caption,.sidebar-foot{display:none}.admin-nav{display:flex;overflow-x:auto;padding-top:10px}.admin-nav button{white-space:nowrap;padding:9px 11px;width:auto}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:560px){
@@ -427,6 +446,7 @@
   <div class="panel" id="accumulatorsPanel" data-admin-view="accumulators">
     <div class="overview-head"><div><div class="eyebrow">Free and VIP products</div><h2 style="margin:0">Accumulators</h2><div class="overview-note" id="accMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div><button class="today-btn" id="accRefresh" type="button">Refresh</button></div>
 
+    <details class="admin-fold" id="vipStudioFold" open><summary><span><b>VIP Tips Studio</b><small>Generate, edit and publish VIP selections</small></span><span class="fold-state">Open</span></summary>
     <section class="vip-builder" id="vipTipsBuilder">
     <div class="vip-builder-head">
       <div><div class="eyebrow">MODEL-DRIVEN + MANUAL CONTROL</div><h3>VIP Tips Studio</h3><p class="blog-help">Generate picks from the agreed confidence formula, edit or manually select fixtures, save a draft, then post to the private VIP Telegram channel. Automatic posting runs daily at 11:00 EAT.</p></div>
@@ -458,7 +478,7 @@
       </article>
     </div>
     <p class="vip-builder-disclaimer">Model confidence is an estimated probability, not bookmaker odds or a guarantee. Manual picks must still be upcoming fixtures with valid model data. Posting is restricted to designated admin accounts and is logged against the VIP publication record.</p>
-  </section>
+  </section></details>
   <style>
     .vip-post-all{background:linear-gradient(135deg,#2ed695,#19a875);color:#061a12;border-color:#2ed695}
     .vip-manual-add{padding:0 14px 14px;border-top:1px solid rgba(255,255,255,.07)}
@@ -491,11 +511,13 @@
     .vip-builder-disclaimer{margin:14px 0 0;color:#8795a8;font-size:11px;line-height:1.5}
     @media(max-width:760px){.vip-builder-head{display:block}.vip-builder-date{margin-top:12px}.vip-builder-grid{grid-template-columns:1fr}.vip-builder{padding:15px}.vip-builder-foot{align-items:flex-start;flex-direction:column}}
   </style>
+  <details class="admin-fold"><summary><span><b>Public site preview</b><small>Check how accumulator products appear on the live site</small></span><span class="fold-state">Show</span></summary>
   <div class="acc-preview-head"><div><p class="eyebrow">PUBLIC SITE PREVIEW</p><h3>Strategy desk · product cards</h3><p class="blog-help">This preview uses the same published accumulator records and fallback selection logic as products.html.</p></div><div class="acc-preview-date"><label for="accPreviewDate">Preview date (Kenya time)</label><input id="accPreviewDate" type="date"></div></div>
     <div id="accPublicPreview" class="admin-acc-preview"><div class="empty-state">Loading the public product cards…</div></div>
-    <div id="accPreviewStatus" class="blog-help" aria-live="polite"></div>
-    <div class="overview-head" style="margin-top:26px"><div><div class="eyebrow">CONTENT RECORDS</div><h3 style="margin:0">All accumulator records</h3><div class="overview-note" id="accRecordsMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Audience</th><th>Publication</th><th>Result</th><th>Odds / target</th><th></th></tr></thead><tbody id="accRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+    <div id="accPreviewStatus" class="blog-help" aria-live="polite"></div></details>
+    <details class="admin-fold"><summary><span><b>Accumulator records</b><small>Review, edit and settle saved products</small></span><span class="fold-state">Show</span></summary>
+    <div class="overview-head" style="margin-top:18px"><div><div class="eyebrow">CONTENT RECORDS</div><h3 style="margin:0">All accumulator records</h3><div class="overview-note" id="accRecordsMeta">Manage Odds Five, Odds Ten, Odds 2 VIP and Rollover VIP</div></div></div>
+    <div class="table-scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Audience</th><th>Publication</th><th>Result</th><th>Odds / target</th><th></th></tr></thead><tbody id="accRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></details>
     <div class="panel" id="accumulatorEditor" style="margin:18px 0 0;background:rgba(255,255,255,.018)">
       <h2 id="accEditorTitle">Create accumulator</h2>
       <div class="grid">
@@ -621,13 +643,13 @@
   </div>
 
   <div class="panel" id="blogPostsPanel" data-admin-view="blog">
-    <h2>All blog posts</h2>
+    <details class="admin-fold"><summary><span><b>All blog posts</b><small>Browse, edit or remove published articles and drafts</small></span><span class="fold-state">Show</span></summary>
     <div class="blog-table-wrap">
       <table>
         <thead><tr><th>Post</th><th>Category</th><th>Status</th><th>Published</th><th></th></tr></thead>
         <tbody id="blogList"></tbody>
       </table>
-    </div>
+    </div></details>
   </div>
 </div>
 
