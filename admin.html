@@ -915,7 +915,7 @@
     button.addEventListener('keydown',event=>{
       if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
       event.preventDefault();
-      const tabs=[...document.querySelectorAll('.admin-nav button[data-admin-tab]')];
+      const tabs=[...document.querySelectorAll('.admin-nav button[data-admin-tab]')].filter(tab=>!tab.closest('.nav-group-items')?.hidden);
       const index=tabs.indexOf(button);
       const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowDown'?1:-1)+tabs.length)%tabs.length;
       tabs[next].focus();
