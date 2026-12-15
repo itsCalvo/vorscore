@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date());
-  const state = { picks: [], accumulators: [], editingPickId: null, editingAccumulatorId: null };
+  const state = { picks: [], accumulators: [], editingPickId: null, editingAccumulatorId: null, selectedPickIds: new Set(), activeMarket: 'straight-wins' };
   const products = { high_five:'Odds Five', super_10:'Odds Ten', vip_doubles:'Odds 2 VIP', vip_rollover:'Rollover VIP' };
 
   function status(el, message, ok=false){
@@ -32,16 +32,20 @@
   const marketOrder=['straight-wins','over-1.5','under-1.5','btts','over-2.5','under-2.5','over-3.5','under-3.5'];
   const marketLabels={'straight-wins':'Straight wins · 1X2','over-1.5':'Over 1.5','under-1.5':'Under 1.5','btts':'Both teams to score','over-2.5':'Over 2.5','under-2.5':'Under 2.5','over-3.5':'Over 3.5','under-3.5':'Under 3.5'};
   const statusMeta=s=>({won:['✓','Won','status-won'],lost:['✕','Lost','status-lost'],void:['—','Void','status-void']}[s]||['●','Pending','status-pending']);
+  function filterPicks(picks){const q=($('publicPickSearch').value||'').trim().toLowerCase(),m=$('publicPickMarketFilter').value,r=$('publicPickResultFilter').value;return picks.filter(p=>(!q||[p.home_team,p.away_team,p.league,p.label,p.selection].join(' ').toLowerCase().includes(q))&&(!m||p.market_key===m)&&(!r||(p.result_status||'pending')===r));}
   function renderPublicMarket(group){
-    const rows=(group.picks||[]).map(p=>{
+    const visible=filterPicks(group.picks||[]);
+    const rows=visible.map(p=>{
       const [mark,label,cls]=statusMeta(p.result_status);
-      return '<tr><td data-label="Fixture"><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+' · ':'')+p.league)+' · '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',weekday:'short',day:'numeric',month:'short'}):'Date TBC')+' '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})+' EAT':'Kickoff TBC')+'</small></div></td><td data-label="Prediction"><strong>'+esc(p.label)+'</strong></td><td data-label="Confidence" class="confidence-cell">'+esc(p.confidence)+'%</td><td data-label="Result"><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td class="admin-pick-action"><button class="icon-link" type="button" data-edit-public-pick="'+esc(p.id)+'">Edit pick</button></td></tr>';
+      return '<tr class="'+(state.selectedPickIds.has(String(p.id))?'is-selected':'')+'"><td><input type="checkbox" aria-label="Select '+esc(p.home_team)+' vs '+esc(p.away_team)+'" data-select-public-pick="'+esc(p.id)+'" '+(state.selectedPickIds.has(String(p.id))?'checked':'')+'></td><td data-label="Fixture"><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+' · ':'')+p.league)+' · '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',weekday:'short',day:'numeric',month:'short'}):'Date TBC')+' '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})+' EAT':'Kickoff TBC')+'</small></div></td><td data-label="Prediction"><strong>'+esc(p.label)+'</strong></td><td data-label="Confidence" class="confidence-cell">'+esc(p.confidence)+'%</td><td data-label="Result"><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td class="admin-pick-action"><button class="icon-link" type="button" data-edit-public-pick="'+esc(p.id)+'">Edit pick</button></td></tr>';
     }).join('');
-    return '<section class="market-section admin-market-section"><div class="market-table-head"><div><p class="eyebrow">Public market</p><h3>'+esc(group.label)+'</h3></div><span class="market-count">'+group.picks.length+' '+(group.picks.length===1?'pick':'picks')+'</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table admin-pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No selections in this market today.</strong> We do not fill categories just to meet a quota.</div>')+'</section>';
+    return '<section class="market-section admin-market-section"><div class="market-table-head"><div><p class="eyebrow">Public market</p><h3>'+esc(group.label)+'</h3></div><span class="market-count">'+visible.length+' of '+(group.picks||[]).length+' picks</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table admin-pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No selections in this market today.</strong> We do not fill categories just to meet a quota.</div>')+'</section>';
   }
-  function bindPublicPickEdits(){
+  function bindPublicPickEdits(group){
     $('publicPickBoard').querySelectorAll('[data-edit-public-pick]').forEach(button=>button.addEventListener('click',()=>editPublicPick(button.dataset.editPublicPick)));
+    $('publicPickBoard').querySelectorAll('[data-select-public-pick]').forEach(input=>input.addEventListener('change',()=>{const id=String(input.dataset.selectPublicPick);if(input.checked)state.selectedPickIds.add(id);else state.selectedPickIds.delete(id);input.closest('tr').classList.toggle('is-selected',input.checked);updateBulkUi(group);}));updateBulkUi(group);
   }
+  function updateBulkUi(group){const visible=filterPicks(group.picks||[]);const all=visible.length>0&&visible.every(p=>state.selectedPickIds.has(String(p.id)));$('publicPickSelectedCount').textContent=state.selectedPickIds.size+' selected';$('publicPickBulkApply').disabled=!state.selectedPickIds.size;$('publicPickSelectVisible').checked=all;$('publicPickSelectVisible').indeterminate=!all&&visible.some(p=>state.selectedPickIds.has(String(p.id)));}
   function editPublicPick(id){
     const pick=state.picks.find(item=>String(item.id)===String(id));
     if(!pick)return;
@@ -82,9 +86,9 @@
     $('publicPicksMeta').textContent=(data.stats?.selected??state.picks.length)+' picks · '+data.date+' · live public-board feed · '+(data.stats?.markets_published??groups.length)+' active markets';
     $('publicMarketTabs').innerHTML=ordered.map(g=>'<button class="market-tab'+(g.id==='straight-wins'?' active':'')+'" type="button" role="tab" aria-selected="'+(g.id==='straight-wins')+'" data-market="'+esc(g.id)+'">'+esc(g.id==='straight-wins'?'Straight Wins (1X2)':g.label)+'</button>').join('');
     $('publicMarketTabs').querySelectorAll('.market-tab').forEach(button=>button.addEventListener('click',()=>{
-      const selected=ordered.find(g=>g.id===button.dataset.market);if(!selected)return;
+      const selected=ordered.find(g=>g.id===button.dataset.market);if(!selected)return;state.activeMarket=selected.id;
       $('publicMarketTabs').querySelectorAll('.market-tab').forEach(tab=>{const active=tab===button;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
-      $('publicPickBoard').innerHTML=renderPublicMarket(selected);bindPublicPickEdits();
+      $('publicPickBoard').innerHTML=renderPublicMarket(selected);bindPublicPickEdits(selected);
     }));
     let hero=state.picks.slice().sort((a,b)=>Number(b.confidence)-Number(a.confidence)||Number(b.probability||0)-Number(a.probability||0))[0];
     let heroMode='MODEL RANKED';
@@ -99,7 +103,7 @@
       $('publicFeaturedPreview').innerHTML='<div class="admin-featured-kicker">PUBLIC HOMEPAGE · TOP PICK · '+esc(heroMode)+'</div><div class="admin-featured-fixture"><strong>'+esc(hero.home_team)+'</strong><span>VS</span><strong>'+esc(hero.away_team)+'</strong></div><div class="admin-featured-meta">'+esc(hero.country||'')+' · '+esc(hero.league||'')+' · '+esc(hero.label)+' · '+esc(hero.confidence)+'% confidence</div>';
     }else{$('publicFeaturedPreview').innerHTML='<div class="empty-state">No qualified public pick is available today.</div>';}
     const first=ordered.find(g=>g.id==='straight-wins');
-    $('publicPickBoard').innerHTML=renderPublicMarket(first);bindPublicPickEdits();
+    state.activeMarket='straight-wins';$('publicPickBoard').innerHTML=renderPublicMarket(first);bindPublicPickEdits(first);
   }
   function validatePublicPick(payload,id){
     const issues=[];
@@ -149,6 +153,10 @@
     finally{button.disabled=false;button.textContent='Save public pick';}
   });
   $('pickCancelBtn').addEventListener('click',resetPickForm);
+  ['publicPickSearch','publicPickMarketFilter','publicPickResultFilter'].forEach(id=>$(id).addEventListener(id==='publicPickSearch'?'input':'change',()=>{const group={id:state.activeMarket,label:marketLabels[state.activeMarket],picks:state.picks.filter(p=>p.market_key===state.activeMarket)};$('publicPickBoard').innerHTML=renderPublicMarket(group);bindPublicPickEdits(group);}));
+  $('publicPickSelectVisible').addEventListener('change',()=>{const group={id:state.activeMarket,label:marketLabels[state.activeMarket],picks:state.picks.filter(p=>p.market_key===state.activeMarket)};filterPicks(group.picks).forEach(p=>{const id=String(p.id);if($('publicPickSelectVisible').checked)state.selectedPickIds.add(id);else state.selectedPickIds.delete(id);});$('publicPickBoard').innerHTML=renderPublicMarket(group);bindPublicPickEdits(group);});
+  $('publicPickBulkApply').addEventListener('click',async()=>{const ids=[...state.selectedPickIds],action=$('publicPickBulkAction').value;if(!ids.length)return;if(!confirm('Apply '+(action==='void'?'Void':'Reopen as Pending')+' to '+ids.length+' selected public picks? This changes the live board and archive.'))return;const button=$('publicPickBulkApply');button.disabled=true;button.textContent='Applying…';try{const payload=action==='void'?{result_status:'void',settled_at:new Date().toISOString()}:{result_status:'pending',final_home_score:null,final_away_score:null,settled_at:null};const {error}=await supabaseClient.from('daily_prediction_picks').update(payload).in('id',ids);if(error)throw error;state.selectedPickIds.clear();status('publicPickBulkStatus',ids.length+' public picks updated.',true);await loadPublicPicks();await loadFeaturedPickSettings();}catch(error){status('publicPickBulkStatus','Bulk update failed: '+(error.message||error));}finally{button.disabled=false;button.textContent='Apply to selected';}});
+
   $('publicPicksRefresh').addEventListener('click',loadPublicPicks);
 
   function resetAccumulatorForm(){
