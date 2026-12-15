@@ -11,9 +11,7 @@ begin
   limit 1;
 
   if results_job_id is not null then
-    update cron.job
-    set schedule = '0 1 * * *'
-    where jobid = results_job_id;
+    perform cron.alter_job(results_job_id, schedule := '0 1 * * *');
   else
     perform cron.schedule(
       'football-charts-results-archive',
