@@ -1,0 +1,228 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const API_ROOT = "https://api.football-charts.com/api/v1";
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+function obj(value: unknown): Record<string, any> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+}
+function rows(value: unknown): any[] {
+  if (Array.isArray(value)) return value;
+  const valueObject = obj(value);
+  for (const key of ["matches", "results", "data"]) {
+    if (Array.isArray(valueObject[key])) return valueObject[key];
+  }
+  return [];
+}
+function normalize(value: string) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+}
+function matchDate(match: any): string | null {
+  const raw = match.date ?? match.match_date ?? match.kickoff_utc ?? match.date_utc;
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? String(raw).slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+function goals(match: any): [number, number] | null {
+  const home = match.home_goals ?? match.home_score ?? match.score?.home ?? match.full_time?.home;
+  const away = match.away_goals ?? match.away_score ?? match.score?.away ?? match.full_time?.away;
+  if (home !== undefined && home !== null && away !== undefined && away !== null &&
+      Number.isInteger(Number(home)) && Number.isInteger(Number(away))) {
+    return [Number(home), Number(away)];
+  }
+  const scoreText = typeof match.score === "string" ? match.score :
+    typeof match.result === "string" ? match.result : "";
+  const found = scoreText.match(/(\d+)\s*[-–:]\s*(\d+)/);
+  return found ? [Number(found[1]), Number(found[2])] : null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ ok: false, error: "Use POST." }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const apiKey = Deno.env.get("FOOTBALL_CHARTS_API_KEY");
+  if (!url || !serviceKey || !apiKey) {
+    return json({ ok: false, error: "Server configuration incomplete." }, 503);
+  }
+
+  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authorized, error: authError } = await db.rpc("verify_vorscore_cron_secret", {
+    candidate: req.headers.get("x-cron-secret"),
+  });
+  if (authError || authorized !== true) return json({ ok: false, error: "Unauthorized." }, 401);
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const targetDate = typeof body.target_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.target_date)
+      ? body.target_date : null;
+    if (body.target_date && !targetDate) {
+      return json({ ok: false, error: "target_date must use YYYY-MM-DD." }, 400);
+    }
+
+    const now = new Date();
+    let pendingQuery = db.from("daily_prediction_picks")
+      .select("fixture_slug")
+      .eq("result_status", "pending")
+      .lt("kickoff_at", now.toISOString());
+    if (targetDate) pendingQuery = pendingQuery.eq("prediction_date", targetDate);
+
+    const { data: pending, error: pendingError } = await pendingQuery.limit(2000);
+    if (pendingError) throw pendingError;
+
+    const pendingSlugs = [...new Set((pending || []).map((pick: any) => pick.fixture_slug).filter(Boolean))];
+    if (!pendingSlugs.length) {
+      return json({
+        ok: true, duePicks: 0, dueFixtures: 0, leaguesTargeted: 0, leaguesFetched: 0,
+        resultsUpdated: 0, unmatched: 0, ambiguous: 0, missingScores: 0,
+        message: "No overdue pending picks require result lookup.",
+      });
+    }
+
+    const { data: fixtures, error: fixtureError } = await db.from("football_charts_matches")
+      .select("slug,league_code,match_date,home_team,away_team,home_score,away_score,result_status")
+      .in("slug", pendingSlugs)
+      .limit(2000);
+    if (fixtureError) throw fixtureError;
+
+    const fixtureRows = fixtures || [];
+    const selectedLeagues = [...new Set(fixtureRows.map((fixture: any) => fixture.league_code).filter(Boolean))] as string[];
+    const missingLeagueFixtures = fixtureRows.filter((fixture: any) => !fixture.league_code).length;
+    if (!selectedLeagues.length) {
+      return json({
+        ok: false, duePicks: pending?.length ?? 0, dueFixtures: fixtureRows.length,
+        leaguesTargeted: 0, leaguesFetched: 0, resultsUpdated: 0,
+        missingLeagueFixtures,
+        message: "Overdue picks exist, but their linked fixtures have no provider league code.",
+      }, 207);
+    }
+
+    const { data: budget, error: budgetError } = await db.rpc("reserve_football_charts_api_budget", {
+      p_requests: selectedLeagues.length,
+      p_purpose: "results-daily-overdue-picks",
+    });
+    if (budgetError) throw budgetError;
+    if (budget !== true) {
+      return json({
+        ok: false, error: "Daily provider safety budget reached; results import skipped.",
+        requestsRequested: selectedLeagues.length, duePicks: pending?.length ?? 0,
+        dueFixtures: fixtureRows.length, leaguesTargeted: selectedLeagues.length,
+      }, 429);
+    }
+
+    let leaguesFetched = 0, updated = 0, unmatched = 0, ambiguous = 0, missingScores = 0;
+    const diagnostics: any[] = [];
+    const failures: any[] = [];
+    const bySlug = new Map(fixtureRows.map((fixture: any) => [fixture.slug, fixture]));
+
+    for (const league of selectedLeagues) {
+      try {
+        const response = await fetch(API_ROOT + "/leagues/" + encodeURIComponent(league) + "/results/", {
+          headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+        });
+        if (!response.ok) {
+          failures.push({ league, status: response.status });
+          continue;
+        }
+
+        const resultRows = rows(await response.json());
+        leaguesFetched++;
+        const localFixtures = fixtureRows.filter((fixture: any) => fixture.league_code === league);
+
+        for (const result of resultRows) {
+          const date = matchDate(result);
+          if (targetDate && date !== targetDate) continue;
+          const homeName = result.homeTeam ?? result.home_team ?? result.home ?? "";
+          const awayName = result.awayTeam ?? result.away_team ?? result.away ?? "";
+          const home = normalize(homeName);
+          const away = normalize(awayName);
+          if (!date || !home || !away) continue;
+
+          let candidates = localFixtures.filter((fixture: any) =>
+            fixture.match_date === date &&
+            normalize(fixture.home_team) === home &&
+            normalize(fixture.away_team) === away
+          );
+          const resultSlug = typeof result.slug === "string" ? result.slug :
+            typeof result.match_slug === "string" ? result.match_slug : null;
+          if (resultSlug && bySlug.has(resultSlug)) candidates = [bySlug.get(resultSlug)];
+
+          if (candidates.length === 0) {
+            unmatched++;
+            if (diagnostics.length < 12) diagnostics.push({
+              type: "unmatched", league, date, home: homeName, away: awayName,
+            });
+            continue;
+          }
+          if (candidates.length !== 1) {
+            ambiguous++;
+            if (diagnostics.length < 12) diagnostics.push({ type: "ambiguous", league, date, home: homeName, away: awayName });
+            continue;
+          }
+
+          const score = goals(result);
+          if (!score) {
+            missingScores++;
+            if (diagnostics.length < 12) diagnostics.push({
+              type: "missing-score", league, date, keys: Object.keys(result),
+              score: result.score ?? null, result: result.result ?? null,
+            });
+            continue;
+          }
+
+          const fixture = candidates[0];
+          if (fixture.result_status === "finished" &&
+              fixture.home_score === score[0] && fixture.away_score === score[1]) continue;
+
+          const { error: updateError } = await db.from("football_charts_matches").update({
+            status: "finished", home_score: score[0], away_score: score[1],
+            result_status: "finished", result_fetched_at: now.toISOString(),
+            result_payload: result, updated_at: now.toISOString(),
+          }).eq("slug", fixture.slug);
+          if (updateError) throw updateError;
+
+          fixture.result_status = "finished";
+          fixture.home_score = score[0];
+          fixture.away_score = score[1];
+          updated++;
+        }
+      } catch (error) {
+        failures.push({ league, reason: String(error).slice(0, 180) });
+      }
+    }
+
+    return json({
+      ok: failures.length === 0,
+      duePicks: pending?.length ?? 0,
+      dueFixtures: fixtureRows.length,
+      targetDate,
+      leaguesTargeted: selectedLeagues.length,
+      leaguesFetched,
+      resultsUpdated: updated,
+      unmatched,
+      ambiguous,
+      missingScores,
+      missingLeagueFixtures,
+      diagnostics,
+      failures: failures.slice(0, 15),
+      source: "Football Charts finished-results endpoint; only leagues containing overdue pending picks are queried.",
+      finishedAt: new Date().toISOString(),
+    }, failures.length ? 207 : 200);
+  } catch (error) {
+    console.error("football-charts-results-sync failed:", String(error).slice(0, 300));
+    return json({ ok: false, error: String(error).slice(0, 500) }, 500);
+  }
+});
