@@ -356,9 +356,15 @@
   }
   async function loadAccumulators(){
     $('accRows').innerHTML='<tr><td colspan="8">Loading…</td></tr>';
-    const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
-    if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
-    state.accumulators=data||[];
+    let data=[],offset=0;
+    while(true){
+      const page=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(offset,offset+499);
+      if(page.error){$('accRows').innerHTML='<tr><td colspan="8">'+esc(page.error.message)+'</td></tr>';return;}
+      data=data.concat(page.data||[]);
+      if(!page.data||page.data.length<500)break;
+      offset+=500;
+    }
+    state.accumulators=data;
     renderAccumulatorRecords();
     await renderAccumulatorPreview();
   }
