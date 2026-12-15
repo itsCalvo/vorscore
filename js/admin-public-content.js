@@ -39,7 +39,7 @@
       const [mark,label,cls]=statusMeta(p.result_status);
       return '<tr class="'+(state.selectedPickIds.has(String(p.id))?'is-selected':'')+'"><td><input type="checkbox" aria-label="Select '+esc(p.home_team)+' vs '+esc(p.away_team)+'" data-select-public-pick="'+esc(p.id)+'" '+(state.selectedPickIds.has(String(p.id))?'checked':'')+'></td><td data-label="Fixture"><div class="fixture-cell"><strong>'+esc(p.home_team)+' <span>vs</span> '+esc(p.away_team)+'</strong><small>'+esc((p.country?p.country+' · ':'')+p.league)+' · '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',weekday:'short',day:'numeric',month:'short'}):'Date TBC')+' '+esc(p.kickoff_at?new Date(p.kickoff_at).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:false})+' EAT':'Kickoff TBC')+'</small></div></td><td data-label="Prediction"><strong>'+esc(p.label)+'</strong></td><td data-label="Confidence" class="confidence-cell">'+esc(p.confidence)+'%</td><td data-label="Result"><span class="pick-status '+cls+'"><b>'+mark+'</b> '+label+'</span>'+(p.final_home_score!==null&&p.final_away_score!==null?'<small class="score-line">FT '+esc(p.final_home_score)+'–'+esc(p.final_away_score)+'</small>':'')+'</td><td class="admin-pick-action"><button class="icon-link" type="button" data-edit-public-pick="'+esc(p.id)+'">Edit pick</button></td></tr>';
     }).join('');
-    return '<section class="market-section admin-market-section"><div class="market-table-head"><div><p class="eyebrow">Public market</p><h3>'+esc(group.label)+'</h3></div><span class="market-count">'+visible.length+' of '+(group.picks||[]).length+' picks</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table admin-pick-table"><thead><tr><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No selections in this market today.</strong> We do not fill categories just to meet a quota.</div>')+'</section>';
+    return '<section class="market-section admin-market-section"><div class="market-table-head"><div><p class="eyebrow">Public market</p><h3>'+esc(group.label)+'</h3></div><span class="market-count">'+visible.length+' of '+(group.picks||[]).length+' picks</span></div>'+(rows?'<div class="table-wrap"><table class="pick-table admin-pick-table"><thead><tr><th>Select</th><th>Fixture</th><th>Prediction</th><th>Confidence</th><th>Result</th><th>Manage</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty-state"><strong>No matching picks.</strong> Adjust the search or result filter to see more selections.</div>')+'</section>';
   }
   function bindPublicPickEdits(group){
     $('publicPickBoard').querySelectorAll('[data-edit-public-pick]').forEach(button=>button.addEventListener('click',()=>editPublicPick(button.dataset.editPublicPick)));
@@ -69,6 +69,7 @@
     $('publicPickStatus').textContent='';
   }
   async function loadPublicPicks(){
+    state.selectedPickIds.clear();
     $('publicPicksDate').value=today();
     $('publicPickBoard').innerHTML='<div class="empty-state">Loading the live public selection board…</div>';
     $('publicMarketTabs').innerHTML='';
