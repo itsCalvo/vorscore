@@ -334,8 +334,13 @@
       const content=row?renderSavedAccumulator(row):renderSuggestedAccumulator(def.title,fallback);
       cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">FREE · DAILY</span><h4>'+esc(def.title)+'</h4><p>'+esc(def.desc)+'</p></div><div class="admin-acc-target">TARGET<b>'+def.target+'</b></div></div><div class="admin-acc-body">'+content+(draft&&!row?'<div class="admin-acc-empty" style="margin-top:10px">A draft exists for this date but is not visible on the public site.</div>':'')+'</div></article>');
     }
-    cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">MEMBERS · VIP</span><h4>Odds 2</h4><p>A focused premium selection built around a lower combined-odds target. Access is limited to authorised VIP members.</p></div><div class="admin-acc-target">TARGET<b>2.00</b></div></div><div class="admin-acc-lock"><strong>Members’ selection</strong><span>Published through the private VorScore members’ channel.</span></div><div class="admin-acc-foot" style="margin:0 16px 14px"><span>PRIVATE ACCESS · VIP</span><span>'+state.accumulators.filter(x=>x.product_key==='vip_doubles').length+' saved records</span></div></article>');
-    cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">MEMBERS · VIP</span><h4>Rollover</h4><p>A sequential selection strategy with each step and outcome recorded. Previous results remain part of the record.</p></div><div class="admin-acc-target">TARGET<b>TRACKED SERIES</b></div></div><div class="admin-acc-lock"><strong>Members’ series</strong><span>Follow the active series and its recorded history in the private VorScore channel.</span></div><div class="admin-acc-foot" style="margin:0 16px 14px"><span>SEQUENTIAL TRACKING · VIP</span><span>'+state.accumulators.filter(x=>x.product_key==='vip_rollover').length+' saved records</span></div></article>');
+    const vipDefs=[{key:'vip_doubles',title:'Odds 2 VIP',target:'2.00',desc:'Premium three-leg combination.'},{key:'vip_rollover',title:'Rollover VIP',target:'TRACKED SERIES',desc:'Sequential premium selection record.'}];
+    for(const def of vipDefs){
+      const row=state.accumulators.find(x=>x.prediction_date===date&&x.product_key===def.key&&x.audience==='vip'&&['published','settled'].includes(x.publication_status));
+      const draft=state.accumulators.find(x=>x.prediction_date===date&&x.product_key===def.key&&x.audience==='vip'&&x.publication_status==='draft');
+      const content=row?renderSavedAccumulator(row):'<div class="admin-acc-empty"><strong>No published VIP record for this date.</strong><br>Private product content is shown here only when a saved VIP record exists.</div>';
+      cards.push('<article class="admin-acc-card"><div class="admin-acc-card-head"><div><span class="acc-kicker">MEMBERS · VIP</span><h4>'+esc(def.title)+'</h4><p>'+esc(def.desc)+'</p></div><div class="admin-acc-target">TARGET<b>'+esc(def.target)+'</b></div></div><div class="admin-acc-body">'+content+(draft&&!row?'<div class="admin-acc-empty" style="margin-top:10px">A draft exists for this date but is not visible to members.</div>':'')+'</div><div class="admin-acc-foot" style="margin:0 16px 14px"><span>PRIVATE ACCESS · VIP</span><span>'+state.accumulators.filter(x=>x.product_key===def.key).length+' saved records</span></div></article>');
+    }
     $('accPublicPreview').innerHTML=cards.join('');
     $('accPublicPreview').querySelectorAll('[data-edit-acc-preview]').forEach(button=>button.addEventListener('click',()=>editAccumulator(button.dataset.editAccPreview)));
     $('accPreviewStatus').textContent=date===today()?'Live date preview: published records are shown exactly as the public Strategy Desk sees them; if none exists, the model-ranked suggestion is shown as an unpublished preview.':'Historical preview: only saved published/settled slips are shown; the public model fallback is available for today only.';
@@ -351,7 +356,22 @@
     $('accRows').querySelectorAll('[data-edit-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.editAcc)));
     $('accRows').querySelectorAll('[data-settle-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.settleAcc)));
     $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';$('accRecordsMeta').textContent=visible.length+' shown · '+state.accumulators.length+' loaded records';
+    renderAccumulatorPerformance();
     await renderAccumulatorPreview();
+  }
+  function renderAccumulatorPerformance(){
+    const settled=state.accumulators.filter(x=>['won','lost','void'].includes(String(x.result_status||'').toLowerCase()));
+    const wins=settled.filter(x=>x.result_status==='won').length;
+    const losses=settled.filter(x=>x.result_status==='lost').length;
+    const voids=settled.filter(x=>x.result_status==='void').length;
+    const decided=wins+losses;
+    const rate=decided?Math.round(wins/decided*100):0;
+    const pending=state.accumulators.filter(x=>x.result_status==='pending').length;
+    const productRows=Object.keys(products).map(key=>{
+      const rows=settled.filter(x=>x.product_key===key),w=rows.filter(x=>x.result_status==='won').length,l=rows.filter(x=>x.result_status==='lost').length,d=w+l;
+      return '<div class="acc-performance-product"><span>'+esc(products[key])+'</span><b>'+w+'W / '+l+'L / '+rows.filter(x=>x.result_status==='void').length+'V</b><small>'+(d?Math.round(w/d*100)+'% strike rate':'No decided records')+'</small></div>';
+    }).join('');
+    $('accPerformanceStats').innerHTML='<div class="acc-performance-grid"><div><small>Settled slips</small><strong>'+settled.length+'</strong></div><div><small>Wins</small><strong>'+wins+'</strong></div><div><small>Losses</small><strong>'+losses+'</strong></div><div><small>Voids</small><strong>'+voids+'</strong></div><div><small>Pending</small><strong>'+pending+'</strong></div><div><small>Strike rate</small><strong>'+rate+'%</strong></div></div><div class="acc-performance-products">'+productRows+'</div><p class="blog-help">Strike rate = wins ÷ (wins + losses). Voids are excluded. This is record-count performance, not profit or ROI; stake and payout data are not stored.</p>';
   }
   function validateAccumulatorForPublish(payload){
     const issues=[];
