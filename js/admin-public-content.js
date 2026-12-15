@@ -243,7 +243,11 @@
     const button=$('accManualSettleBtn');button.disabled=true;button.textContent='Saving settlement…';
     try{
       const notes=(row.notes||'').replace(/\n?\[MANUAL SETTLEMENT[^\]]*\]/g,'');
-      const update=await supabaseClient.from('daily_accumulators').update({selections:legs,result_status:result,settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()}).eq('id',row.id).eq('publication_status','published');
+      const oddsAvailable=legs.every(x=>Number.isFinite(Number(x.decimal_odds))&&Number(x.decimal_odds)>1);
+      const effectiveOdds=oddsAvailable?legs.filter(x=>x.result_status!=='void').reduce((total,x)=>total*Number(x.decimal_odds),1):null;
+      const updatePayload={selections:legs,result_status:result,publication_status:'settled',settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()};
+      if(oddsAvailable)updatePayload.combined_odds=effectiveOdds>1?Number(effectiveOdds.toFixed(4)):null;
+      const update=await supabaseClient.from('daily_accumulators').update(updatePayload).eq('id',row.id).eq('publication_status','published').eq('result_status','pending');
       if(update.error)throw update.error;
       status('accManualStatus','Settlement saved as '+resultLabel+'. '+(oddsAvailable?'Combined odds recalculated after void legs.':'Saved combined odds retained: one or more legs have no decimal odds.'),true);
       if(row.audience==='vip'){
@@ -337,7 +341,7 @@
     $('accPreviewStatus').textContent=date===today()?'Live date preview: published records are shown exactly as the public Strategy Desk sees them; if none exists, the model-ranked suggestion is shown as an unpublished preview.':'Historical preview: only saved published/settled slips are shown; the public model fallback is available for today only.';
   }
   async function loadAccumulators(){
-    $('accRows').innerHTML='<tr><td colspan="7">Loading…</td></tr>';
+    $('accRows').innerHTML='<tr><td colspan="8">Loading…</td></tr>';
     const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
     if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
     state.accumulators=data||[];
@@ -381,6 +385,7 @@
     if($('accProduct').value!=='vip_rollover'&&target===null){status('accStatus','Enter target odds greater than 1 for this product.');return;}
     const odds=$('accOdds').value===''?null:Number($('accOdds').value);
     if(odds!==null&&(!Number.isFinite(odds)||odds<=1)){status('accStatus','Combined odds must be greater than 1.');return;}
+    if(selections.some(x=>x.decimal_odds!==undefined&&(!Number.isFinite(Number(x.decimal_odds))||Number(x.decimal_odds)<=1))){status('accStatus','Each leg decimal odds value must be greater than 1, or left blank.');return;}
     const publication=$('accPublication').value;
     const existing=state.accumulators.find(x=>x.id===state.editingAccumulatorId);
     if(existing&&existing.publication_status==='published'&&existing.result_status==='pending'&&$('accResult').value!=='pending'){status('accStatus','Use the verified settlement panel to record a result. Do not set the overall result directly.');return;}
@@ -415,6 +420,7 @@
   });
   $('accCancelBtn').addEventListener('click',resetAccumulatorForm);
   $('accRefresh').addEventListener('click',loadAccumulators);
+  ['accSearch','accProductFilter','accResultFilter'].forEach(id=>$(id).addEventListener(id==='accSearch'?'input':'change',loadAccumulators));
   $('accPreviewDate').value=today();$('accPreviewDate').addEventListener('change',renderAccumulatorPreview);
 
   const originalShowDash=window.showDash;
