@@ -345,6 +345,9 @@
     $('accPublicPreview').querySelectorAll('[data-edit-acc-preview]').forEach(button=>button.addEventListener('click',()=>editAccumulator(button.dataset.editAccPreview)));
     $('accPreviewStatus').textContent=date===today()?'Live date preview: published records are shown exactly as the public Strategy Desk sees them; if none exists, the model-ranked suggestion is shown as an unpublished preview.':'Historical preview: only saved published/settled slips are shown; the public model fallback is available for today only.';
   }
+  function renderAccumulatorRecords(){
+    renderAccumulatorRecords();
+  }
   async function loadAccumulators(){
     $('accRows').innerHTML='<tr><td colspan="8">Loading…</td></tr>';
     const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
@@ -440,7 +443,7 @@
   });
   $('accCancelBtn').addEventListener('click',resetAccumulatorForm);
   $('accRefresh').addEventListener('click',loadAccumulators);
-  ['accSearch','accProductFilter','accResultFilter'].forEach(id=>$(id).addEventListener(id==='accSearch'?'input':'change',loadAccumulators));
+  ['accSearch','accProductFilter','accResultFilter'].forEach(id=>$(id).addEventListener(id==='accSearch'?'input':'change',renderAccumulatorRecords));
   $('accPreviewDate').value=today();$('accPreviewDate').addEventListener('change',renderAccumulatorPreview);
 
   const originalShowDash=window.showDash;
