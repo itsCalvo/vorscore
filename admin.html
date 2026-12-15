@@ -254,6 +254,40 @@
   .admin-acc-empty{padding:18px;text-align:center;color:var(--text-dim);font-size:12px;border:1px dashed var(--border);border-radius:10px}
   @media(max-width:760px){.admin-acc-preview{grid-template-columns:1fr}.acc-preview-head{align-items:stretch;flex-direction:column}.acc-preview-date{max-width:260px}.admin-acc-card{overflow-x:auto}}
 
+ 
+  /* Grouped navigation: fewer visible choices, same direct access to every workspace. */
+  .admin-sidebar{width:238px}
+  #dash{padding-left:276px}
+  .admin-nav{display:flex;flex-direction:column;gap:7px;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 3px 8px;scrollbar-width:thin;scrollbar-color:rgba(240,180,60,.35) transparent}
+  .admin-nav>.nav-overview{margin-bottom:5px}
+  .nav-group{border:1px solid rgba(255,255,255,.055);border-radius:11px;background:rgba(255,255,255,.018);overflow:hidden}
+  .nav-group-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:43px;padding:9px 10px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#c5cfdd!important;font-size:12px!important;font-weight:750!important;cursor:pointer}
+  .nav-group-toggle:hover,.nav-group-toggle[aria-expanded="true"]{background:rgba(240,180,60,.075)!important;color:#fff!important}
+  .nav-group-name{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+  .nav-group-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:rgba(240,180,60,.08);color:#e7b64e;font-size:13px}
+  .nav-group-count{font-size:10px;color:#8290a3;font-variant-numeric:tabular-nums}
+  .nav-chevron{color:#8290a3;font-size:15px;transition:transform .18s ease}
+  .nav-group-toggle[aria-expanded="true"] .nav-chevron{transform:rotate(180deg);color:#f0c56c}
+  .nav-group-items{display:grid;gap:3px;padding:3px 6px 7px;border-top:1px solid rgba(255,255,255,.055)}
+  .nav-group-items[hidden]{display:none}
+  .nav-group-items button{min-height:37px;padding:7px 9px!important;font-size:11.5px!important;border-radius:8px!important}
+  .nav-group-items button .nav-icon{width:20px;flex:0 0 20px}
+  .nav-group-items button.active{box-shadow:inset 3px 0 #f0b43c}
+  .nav-overview.active{box-shadow:inset 3px 0 #f0b43c}
+  .nav-group:has([data-admin-tab].active){border-color:rgba(240,180,60,.24);background:rgba(240,180,60,.035)}
+  .nav-group-toggle:focus-visible,.admin-nav button:focus-visible{outline:2px solid #f0b43c;outline-offset:2px}
+  @media(max-width:900px){
+    #dash{padding-left:0}
+    .admin-sidebar{width:auto}
+    .admin-nav{display:flex;flex-direction:column;max-height:min(55vh,460px);overflow-y:auto;overflow-x:hidden}
+  }
+  @media(max-width:560px){
+    .admin-sidebar{width:auto}
+    .admin-nav{display:flex;flex-direction:column;max-height:min(52vh,420px);gap:6px}
+    .nav-group-toggle{min-height:42px!important}
+    .nav-group-items button{min-height:42px!important;font-size:12px!important}
+  }
+
 </style>
 </head>
 <body>
@@ -276,22 +310,52 @@
     <div class="brand-lockup"><div class="brand-mark">V</div><div><div class="brand-name">VORSCORE</div><div class="brand-caption">Control room</div></div></div>
     <div class="nav-caption">Workspace</div>
     <nav class="admin-nav" role="tablist" aria-label="Admin workspaces" aria-orientation="vertical">
-      <button type="button" class="active" role="tab" aria-selected="true" data-admin-tab="overview"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="fixtures"><span class="nav-icon">＋</span><span class="nav-label">Manual fixture picks</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="published"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="drafts"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="featured"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="predictions"><span class="nav-icon">▤</span><span class="nav-label">Public predictions</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="accumulators"><span class="nav-icon">▣</span><span class="nav-label">Accumulators</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="blog"><span class="nav-icon">▧</span><span class="nav-label">Blog studio</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="results"><span class="nav-icon">✓</span><span class="nav-label">Results & archive</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="publishing"><span class="nav-icon">◈</span><span class="nav-label">Publish checks</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="analytics"><span class="nav-icon">▥</span><span class="nav-label">Performance</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="intelligence"><span class="nav-icon">⌕</span><span class="nav-label">Fixture intelligence</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="audit"><span class="nav-icon">≡</span><span class="nav-label">Audit log</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="automation"><span class="nav-icon">◷</span><span class="nav-label">System health</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="sitecontent"><span class="nav-icon">✎</span><span class="nav-label">Site content</span></button>
-      <button type="button" role="tab" aria-selected="false" data-admin-tab="customers"><span class="nav-icon">♙</span><span class="nav-label">Users & traffic</span></button>
+      <button type="button" class="active nav-overview" role="tab" aria-selected="true" data-admin-tab="overview"><span class="nav-icon">◫</span><span class="nav-label">Overview</span></button>
+
+      <section class="nav-group" data-nav-group="predictions">
+        <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-predictions" data-nav-group-toggle="predictions"><span class="nav-group-name"><span class="nav-group-icon">⚽</span> Predictions & picks</span><span class="nav-group-count">4</span><span class="nav-chevron">⌄</span></button>
+        <div class="nav-group-items" id="nav-group-predictions" hidden>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="fixtures"><span class="nav-icon">＋</span><span class="nav-label">Manual fixture picks</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="published"><span class="nav-icon">▤</span><span class="nav-label">Published picks</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="drafts"><span class="nav-icon">◷</span><span class="nav-label">Drafts</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="predictions"><span class="nav-icon">▤</span><span class="nav-label">Public predictions</span></button>
+        </div>
+      </section>
+
+      <section class="nav-group" data-nav-group="products">
+        <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-products" data-nav-group-toggle="products"><span class="nav-group-name"><span class="nav-group-icon">▣</span> Accumulators</span><span class="nav-group-count">1</span><span class="nav-chevron">⌄</span></button>
+        <div class="nav-group-items" id="nav-group-products" hidden>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="accumulators"><span class="nav-icon">▣</span><span class="nav-label">Accumulator manager</span></button>
+        </div>
+      </section>
+
+      <section class="nav-group" data-nav-group="content">
+        <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-content" data-nav-group-toggle="content"><span class="nav-group-name"><span class="nav-group-icon">✎</span> Content & pages</span><span class="nav-group-count">3</span><span class="nav-chevron">⌄</span></button>
+        <div class="nav-group-items" id="nav-group-content" hidden>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="featured"><span class="nav-icon">★</span><span class="nav-label">Homepage feature</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="blog"><span class="nav-icon">▧</span><span class="nav-label">Blog studio</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="sitecontent"><span class="nav-icon">✎</span><span class="nav-label">Site content</span></button>
+        </div>
+      </section>
+
+      <section class="nav-group" data-nav-group="insights">
+        <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-insights" data-nav-group-toggle="insights"><span class="nav-group-name"><span class="nav-group-icon">▥</span> Results & insights</span><span class="nav-group-count">4</span><span class="nav-chevron">⌄</span></button>
+        <div class="nav-group-items" id="nav-group-insights" hidden>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="results"><span class="nav-icon">✓</span><span class="nav-label">Results & archive</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="analytics"><span class="nav-icon">▥</span><span class="nav-label">Performance</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="intelligence"><span class="nav-icon">⌕</span><span class="nav-label">Fixture intelligence</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="audit"><span class="nav-icon">≡</span><span class="nav-label">Audit log</span></button>
+        </div>
+      </section>
+
+      <section class="nav-group" data-nav-group="operations">
+        <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-group-operations" data-nav-group-toggle="operations"><span class="nav-group-name"><span class="nav-group-icon">⚙</span> Operations</span><span class="nav-group-count">3</span><span class="nav-chevron">⌄</span></button>
+        <div class="nav-group-items" id="nav-group-operations" hidden>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="publishing"><span class="nav-icon">◈</span><span class="nav-label">Publish checks</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="automation"><span class="nav-icon">◷</span><span class="nav-label">System health</span></button>
+          <button type="button" role="tab" aria-selected="false" data-admin-tab="customers"><span class="nav-icon">♙</span><span class="nav-label">Users & traffic</span></button>
+        </div>
+      </section>
     </nav>
     <div class="sidebar-foot">ADMIN CONSOLE<br><span style="color:#d3a94e">●</span> Secure workspace</div>
   </aside>
@@ -797,7 +861,7 @@
     analytics:['Performance','Measure historical prediction outcomes'],
     intelligence:['Fixture intelligence','Find fixture gaps, duplicates and missing data'],
     audit:['Audit log','Review who changed public records and when'],
-    automation:['Alerts & automation','Run operational checks and review warnings'],
+    automation:['System health','Monitor schedules, integrations and operational warnings'],
     sitecontent:['Site content','Edit subscription page copy and announcements'],
     customers:['Users & traffic','Subscription and website analytics integrations']
   };
@@ -814,6 +878,16 @@
       link.setAttribute('aria-selected',String(active));
       link.tabIndex=active?0:-1;
     });
+    const activeLink=document.querySelector('.admin-nav button[data-admin-tab="'+tab+'"]');
+    const activeGroup=activeLink?.closest('.nav-group');
+    document.querySelectorAll('.nav-group').forEach(group=>{
+      const expanded=group===activeGroup;
+      const toggle=group.querySelector('[data-nav-group-toggle]');
+      const items=group.querySelector('.nav-group-items');
+      if(toggle) toggle.setAttribute('aria-expanded',String(expanded || toggle.getAttribute('aria-expanded')==='true' && !activeGroup));
+      if(items && expanded) items.hidden=false;
+      else if(items && activeGroup) items.hidden=true;
+    });
     const [title,subtitle]=adminViewTitles[tab];
     const heading=document.querySelector('.topbar h1');
     const sub=document.querySelector('.topbar .sub');
@@ -822,6 +896,20 @@
     document.querySelectorAll('.fixture-admin-utility').forEach(el=>el.classList.toggle('utility-active',tab==='fixtures'||tab==='overview'));
     window.currentAdminTab=tab;
   }
+  document.querySelectorAll('[data-nav-group-toggle]').forEach(toggle=>{
+    toggle.addEventListener('click',()=>{
+      const group=toggle.closest('.nav-group');
+      const items=group?.querySelector('.nav-group-items');
+      const expanded=toggle.getAttribute('aria-expanded')==='true';
+      document.querySelectorAll('.nav-group').forEach(other=>{
+        const otherToggle=other.querySelector('[data-nav-group-toggle]');
+        const otherItems=other.querySelector('.nav-group-items');
+        if(otherToggle!==toggle){otherToggle?.setAttribute('aria-expanded','false');if(otherItems)otherItems.hidden=true;}
+      });
+      toggle.setAttribute('aria-expanded',String(!expanded));
+      if(items)items.hidden=expanded;
+    });
+  });
   document.querySelectorAll('.admin-nav button[data-admin-tab]').forEach(button=>{
     button.addEventListener('click',()=>switchAdminTab(button.dataset.adminTab));
     button.addEventListener('keydown',event=>{
