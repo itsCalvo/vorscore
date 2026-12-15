@@ -172,6 +172,20 @@
   .btn-save,.btn-primary{border-radius:9px;box-shadow:0 5px 16px rgba(240,180,60,.12)}
   .btn-cancel,.logout,.diagnostic-btn{border-radius:9px}
   .admin-section-kicker{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:10px}
+
+  /* Focused prediction editor */
+  .fixture-editor-primary{display:grid;gap:14px}
+  .fixture-editor-step{display:flex;align-items:center;gap:11px;margin-top:12px}
+  .fixture-editor-step>span{display:grid;place-items:center;width:27px;height:27px;flex:0 0 27px;border-radius:50%;background:rgba(224,183,91,.14);border:1px solid rgba(224,183,91,.38);color:var(--gold);font-size:12px;font-weight:800}
+  .fixture-editor-step>div{display:grid;gap:3px}
+  .fixture-editor-step b{font-size:13px;color:#edf2f8}
+  .fixture-editor-step small{font-size:11px;color:var(--text-dim)}
+  .fixture-pick-grid{align-items:end}
+  .fixture-editor-actions{margin-top:18px}
+  .fixture-manual-fold{margin-top:4px}
+  .fixture-advanced-fold{margin-top:18px}
+  #matchPanel>.overview-head{margin-bottom:12px}
+  @media(max-width:620px){.fixture-pick-grid{grid-template-columns:1fr}.fixture-editor-step{margin-top:8px}}
   /* Progressive disclosure for secondary admin work */
   .admin-fold{margin:14px 0;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(3,9,17,.22);overflow:hidden}
   .admin-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:58px;padding:13px 16px;cursor:pointer;list-style:none;color:#e8edf4}
@@ -538,48 +552,46 @@
   </div>
 
   <div class="panel" id="matchPanel" data-admin-view="fixtures">
-    <h2 id="formTitle">Add a prediction</h2>
-    <div class="grid">
-      <div class="span3"><label for="fixture-search">Find a cached fixture</label><div class="autocomplete-wrapper"><input id="fixture-search" type="text" placeholder="Search team, league, or country..." autocomplete="off"><div id="fixture-suggestions" class="suggestions" role="listbox"></div></div><button class="btn-save" id="searchFixturesBtn" type="button">Search fixtures</button><div id="fixtureSearchStatus" class="status-msg" aria-live="polite"></div><div id="fixture-results" class="fixture-results"></div><div id="selectedFixture" class="selected-fixture"></div><input type="hidden" id="fixture-id"><input type="hidden" id="home-team"><input type="hidden" id="away-team"><input type="hidden" id="league-name"><input type="hidden" id="kickoff-time"></div>
-      <div class="span3 date-actions"><div><label for="fixtureDate">Fixture date</label><input id="fixtureDate" type="date"></div><button class="today-btn" id="todayFixtureBtn" type="button">Today</button></div>
-      <div class="span3 todays-fixtures"><button id="sync-fixtures-btn" class="sync-fixtures-btn" type="button">Sync Today's Fixtures</button></div>
-    </div>
-    <div class="grid">
-      <div><label for="f_home_team">Home team</label><input id="f_home_team" type="text" placeholder="Home team"></div>
-      <div><label for="f_away_team">Away team</label><input id="f_away_team" type="text" placeholder="Away team"></div>
-      <div class="span2"><label for="f_league">League</label><input id="f_league" type="text" placeholder="Competition"></div>
-      <div><label for="f_kickoff">Kickoff (EAT)</label><input id="f_kickoff" type="datetime-local"></div>
-      <div><label for="f_fixture_status">Match status</label><select id="f_fixture_status"><option value="upcoming">Upcoming</option><option value="live">Live</option><option value="finished">Finished</option><option value="postponed">Postponed</option><option value="cancelled">Cancelled</option><option value="suspended">Suspended</option></select></div>
-      <div><label for="f_api_status">API status</label><input id="f_api_status" type="text" placeholder="NS, 1H, HT, FT…"></div>
-      <div><label for="f_home_score">Home score</label><input id="f_home_score" type="number" min="0" placeholder="—"></div>
-      <div><label for="f_away_score">Away score</label><input id="f_away_score" type="number" min="0" placeholder="—"></div>
-      <div class="span2"><label for="f_prediction_pick">Pick</label><select id="f_prediction_pick"><option value="">Select a pick</option><option value="1X2:HOME">HOME</option><option value="1X2:DRAW">DRAW</option><option value="1X2:AWAY">AWAY</option><option value="GOALS:OVER_2_5">OVER 2.5</option><option value="GOALS:UNDER_2_5">UNDER 2.5</option><option value="BTTS:YES">GG YES</option><option value="BTTS:NO">GG NO</option></select></div>
-      <div><label for="f_trust">Confidence (1-10)</label><input id="f_trust" type="number" min="1" max="10"></div>
-      <div class="span3"><label for="f_reason">Reason / notes</label><textarea id="f_reason" rows="2" placeholder="Why this pick? (optional, shown internally)"></textarea></div>
-
-      <div>
-        <label>Category</label>
-        <select id="f_category"><option value="banker">Banker</option><option value="bankers">Bankers</option><option value="slip_of_day">Slip Of The Day</option><option value="all-picks">All Picks</option></select>
+    <div class="overview-head"><div><div class="eyebrow">Prediction editor</div><h2 id="formTitle" style="margin:0">Add a prediction</h2><p class="overview-note">Choose a fixture, set the pick and confidence, then save. Less-used match and publishing controls are grouped below.</p></div></div>
+    <div class="fixture-editor-primary">
+      <div class="fixture-editor-step"><span>1</span><div><b>Choose fixture</b><small>Search the fixture cache or sync today's matches.</small></div></div>
+      <div class="grid">
+        <div class="span3"><label for="fixture-search">Find a cached fixture</label><div class="autocomplete-wrapper"><input id="fixture-search" type="text" placeholder="Search team, league, or country..." autocomplete="off"><div id="fixture-suggestions" class="suggestions" role="listbox"></div></div><button class="btn-save" id="searchFixturesBtn" type="button">Search fixtures</button><div id="fixtureSearchStatus" class="status-msg" aria-live="polite"></div><div id="fixture-results" class="fixture-results"></div><div id="selectedFixture" class="selected-fixture"></div><input type="hidden" id="fixture-id"><input type="hidden" id="home-team"><input type="hidden" id="away-team"><input type="hidden" id="league-name"><input type="hidden" id="kickoff-time"></div>
+        <div class="span3 date-actions"><div><label for="fixtureDate">Fixture date</label><input id="fixtureDate" type="date"></div><button class="today-btn" id="todayFixtureBtn" type="button">Today</button></div>
+        <div class="span3 todays-fixtures"><button id="sync-fixtures-btn" class="sync-fixtures-btn" type="button">Sync Today's Fixtures</button></div>
       </div>
-      <div>
-        <label for="f_verdict">Result override</label>
-        <select id="f_verdict"><option value="pending">Auto (from score)</option><option value="WIN">Force WIN</option><option value="LOSS">Force LOSS</option></select>
-      </div>
-      <div>
-        <label>Access</label>
-        <select id="f_locked"><option value="true">Locked (subscribers only)</option><option value="false">Open (free to view)</option></select>
-      </div>
-      <div>
-        <label>Publication</label>
-        <select id="f_publication_status"><option value="published">Publish publicly</option><option value="draft">Save as draft</option></select>
+      <details class="admin-fold fixture-manual-fold"><summary><span><b>Enter fixture manually</b><small>Use only when the fixture cannot be found in the cache.</small></span><span class="fold-state">Show</span></summary>
+        <div class="grid">
+          <div><label for="f_home_team">Home team</label><input id="f_home_team" type="text" placeholder="Home team"></div>
+          <div><label for="f_away_team">Away team</label><input id="f_away_team" type="text" placeholder="Away team"></div>
+          <div class="span2"><label for="f_league">League</label><input id="f_league" type="text" placeholder="Competition"></div>
+          <div><label for="f_kickoff">Kickoff (EAT)</label><input id="f_kickoff" type="datetime-local"></div>
+        </div>
+      </details>
+      <div class="fixture-editor-step"><span>2</span><div><b>Set prediction</b><small>These are the essential fields for a standard pick.</small></div></div>
+      <div class="grid fixture-pick-grid">
+        <div class="span2"><label for="f_prediction_pick">Pick</label><select id="f_prediction_pick"><option value="">Select a pick</option><option value="1X2:HOME">HOME</option><option value="1X2:DRAW">DRAW</option><option value="1X2:AWAY">AWAY</option><option value="GOALS:OVER_2_5">OVER 2.5</option><option value="GOALS:UNDER_2_5">UNDER 2.5</option><option value="BTTS:YES">GG YES</option><option value="BTTS:NO">GG NO</option></select></div>
+        <div><label for="f_trust">Confidence (1-10)</label><input id="f_trust" type="number" min="1" max="10" placeholder="e.g. 8"></div>
       </div>
     </div>
-
-    <div class="form-actions">
+    <details class="admin-fold fixture-advanced-fold"><summary><span><b>Advanced settings</b><small>Match status, scores, internal notes, category and publication access.</small></span><span class="fold-state">Show</span></summary>
+      <div class="grid">
+        <div><label for="f_fixture_status">Match status</label><select id="f_fixture_status"><option value="upcoming">Upcoming</option><option value="live">Live</option><option value="finished">Finished</option><option value="postponed">Postponed</option><option value="cancelled">Cancelled</option><option value="suspended">Suspended</option></select></div>
+        <div><label for="f_api_status">API status</label><input id="f_api_status" type="text" placeholder="NS, 1H, HT, FT…"></div>
+        <div><label for="f_home_score">Home score</label><input id="f_home_score" type="number" min="0" placeholder="—"></div>
+        <div><label for="f_away_score">Away score</label><input id="f_away_score" type="number" min="0" placeholder="—"></div>
+        <div class="span3"><label for="f_reason">Reason / notes</label><textarea id="f_reason" rows="2" placeholder="Why this pick? (optional, shown internally)"></textarea></div>
+        <div><label for="f_category">Category</label><select id="f_category"><option value="banker">Banker</option><option value="bankers">Bankers</option><option value="slip_of_day">Slip Of The Day</option><option value="all-picks">All Picks</option></select></div>
+        <div><label for="f_verdict">Result override</label><select id="f_verdict"><option value="pending">Auto (from score)</option><option value="WIN">Force WIN</option><option value="LOSS">Force LOSS</option></select></div>
+        <div><label for="f_locked">Access</label><select id="f_locked"><option value="true">Locked (subscribers only)</option><option value="false">Open (free to view)</option></select></div>
+        <div><label for="f_publication_status">Publication</label><select id="f_publication_status"><option value="published">Publish publicly</option><option value="draft">Save as draft</option></select></div>
+      </div>
+    </details>
+    <div class="form-actions fixture-editor-actions">
       <button class="btn-save" id="saveBtn">Save prediction</button>
       <button class="btn-cancel" id="cancelBtn" style="display:none;">Cancel edit</button>
     </div>
-    <div class="status-msg" id="formStatus"></div>
+    <div class="status-msg" id="formStatus" aria-live="polite"></div>
   </div>
 
   <div class="panel" id="livePicksPanel" data-admin-view="published">
