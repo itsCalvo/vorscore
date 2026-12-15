@@ -312,7 +312,7 @@
     $('accRows').innerHTML=state.accumulators.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button>'+(r.audience==='vip'&&['vip_doubles','vip_rollover'].includes(r.product_key)&&r.publication_status==='published'&&r.result_status==='pending'?' <button type="button" class="icon-link" data-settle-acc="'+esc(r.id)+'">Settle</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">No accumulators yet.</td></tr>';
     $('accRows').querySelectorAll('[data-edit-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.editAcc)));
     $('accRows').querySelectorAll('[data-settle-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.settleAcc)));
-    $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';
+    $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';$('accRecordsMeta').textContent=state.accumulators.length+' records · all four product keys';
     await renderAccumulatorPreview();
   }
   function validateAccumulatorForPublish(payload){
