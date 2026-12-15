@@ -239,13 +239,13 @@
     const states=legs.map(x=>x.result_status);
     const result=states.includes('lost')?'lost':states.every(x=>x==='void')?'void':'won';
     const resultLabel=result==='won'?'WON':result==='lost'?'MISS':'VOID';
-    if(!confirm('Manually settle '+(products[row.product_key]||row.product_key)+' for '+row.prediction_date+' as '+resultLabel+'? This will be included in VIP performance history and a result announcement will be sent if the original tip was posted.'))return;
+    if(!confirm('Settle '+(products[row.product_key]||row.product_key)+' for '+row.prediction_date+' as '+resultLabel+'? Every leg will be recorded. VIP results are announced only when an original VIP tip post exists.'))return;
     const button=$('accManualSettleBtn');button.disabled=true;button.textContent='Saving settlement…';
     try{
       const notes=(row.notes||'').replace(/\n?\[MANUAL SETTLEMENT[^\]]*\]/g,'');
       const oddsAvailable=legs.every(x=>Number.isFinite(Number(x.decimal_odds))&&Number(x.decimal_odds)>1);
       const effectiveOdds=oddsAvailable?legs.filter(x=>x.result_status!=='void').reduce((total,x)=>total*Number(x.decimal_odds),1):null;
-      const updatePayload={selections:legs,result_status:result,publication_status:'settled',settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()};
+      const updatePayload={selections:legs,result_status:result,publication_status:row.audience==='vip'?'published':'settled',settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()};
       if(oddsAvailable)updatePayload.combined_odds=effectiveOdds>1?Number(effectiveOdds.toFixed(4)):null;
       const update=await supabaseClient.from('daily_accumulators').update(updatePayload).eq('id',row.id).eq('publication_status','published').eq('result_status','pending');
       if(update.error)throw update.error;
@@ -389,7 +389,7 @@
     const publication=$('accPublication').value;
     const existing=state.accumulators.find(x=>x.id===state.editingAccumulatorId);
     if(existing&&existing.publication_status==='published'&&existing.result_status==='pending'&&$('accResult').value!=='pending'){status('accStatus','Use the verified settlement panel to record a result. Do not set the overall result directly.');return;}
-    if(existing&&existing.publication_status==='settled'&&($('accResult').value!==existing.result_status||publication!=='settled')){status('accStatus','A settled record cannot be reopened or have its result changed through the editor.');return;}
+    if(existing&&existing.publication_status==='settled'){status('accStatus','This settled record is locked to protect historical performance. Create a new record if a correction is required.');return;}
     const allLegOdds=selections.length>0&&selections.every(x=>Number.isFinite(Number(x.decimal_odds))&&Number(x.decimal_odds)>1);
     const calculatedOdds=allLegOdds?selections.reduce((total,x)=>total*Number(x.decimal_odds),1):null;
     const finalOdds=allLegOdds?Number(calculatedOdds.toFixed(4)):odds;
