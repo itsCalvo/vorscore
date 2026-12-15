@@ -67,63 +67,61 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const targetDate = typeof body.target_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.target_date)
+    const targetDate = typeof body.target_date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(body.target_date)
       ? body.target_date : null;
     if (body.target_date && !targetDate) {
       return json({ ok: false, error: "target_date must use YYYY-MM-DD." }, 400);
     }
 
-    const now = new Date();
-    let pendingQuery = db.from("daily_prediction_picks")
-      .select("fixture_slug")
-      .eq("result_status", "pending")
-      .lt("kickoff_at", now.toISOString());
-    if (targetDate) pendingQuery = pendingQuery.eq("prediction_date", targetDate);
+    // At 04:00 Africa/Nairobi, import the previous two completed local calendar days.
+    const localToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(now);
+    const addDays = (isoDate: string, days: number) => {
+      const d = new Date(isoDate + "T12:00:00Z");
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    };
+    const dateFrom = targetDate ?? addDays(localToday, -2);
+    const dateTo = targetDate ?? addDays(localToday, -1);
 
-    const { data: pending, error: pendingError } = await pendingQuery.limit(2000);
-    if (pendingError) throw pendingError;
-
-    const pendingSlugs = [...new Set((pending || []).map((pick: any) => pick.fixture_slug).filter(Boolean))];
-    if (!pendingSlugs.length) {
-      return json({
-        ok: true, duePicks: 0, dueFixtures: 0, leaguesTargeted: 0, leaguesFetched: 0,
-        resultsUpdated: 0, unmatched: 0, ambiguous: 0, missingScores: 0,
-        message: "No overdue pending picks require result lookup.",
-      });
-    }
-
+    // Results import is fixture-driven, not prediction-driven: every cached fixture
+    // in the date window is eligible, including games Vorscore did not pick.
     const { data: fixtures, error: fixtureError } = await db.from("football_charts_matches")
       .select("slug,league_code,match_date,home_team,away_team,home_score,away_score,result_status")
-      .in("slug", pendingSlugs)
-      .limit(2000);
+      .gte("match_date", dateFrom)
+      .lte("match_date", dateTo)
+      .limit(5000);
     if (fixtureError) throw fixtureError;
 
     const fixtureRows = fixtures || [];
-    const selectedLeagues = [...new Set(fixtureRows.map((fixture: any) => fixture.league_code).filter(Boolean))] as string[];
+    const selectedLeagues = [...new Set(
+      fixtureRows.map((fixture: any) => fixture.league_code).filter(Boolean)
+    )] as string[];
     const missingLeagueFixtures = fixtureRows.filter((fixture: any) => !fixture.league_code).length;
     if (!selectedLeagues.length) {
       return json({
-        ok: false, duePicks: pending?.length ?? 0, dueFixtures: fixtureRows.length,
+        ok: true, dateFrom, dateTo, fixturesInWindow: fixtureRows.length,
         leaguesTargeted: 0, leaguesFetched: 0, resultsUpdated: 0,
-        missingLeagueFixtures,
-        message: "Overdue picks exist, but their linked fixtures have no provider league code.",
-      }, 207);
+        message: "No cached fixtures in the completed-date window require a results lookup.",
+      });
     }
 
     const { data: budget, error: budgetError } = await db.rpc("reserve_football_charts_api_budget", {
       p_requests: selectedLeagues.length,
-      p_purpose: "results-daily-overdue-picks",
+      p_purpose: "results-daily-fixture-archive",
     });
     if (budgetError) throw budgetError;
     if (budget !== true) {
       return json({
         ok: false, error: "Daily provider safety budget reached; results import skipped.",
-        requestsRequested: selectedLeagues.length, duePicks: pending?.length ?? 0,
-        dueFixtures: fixtureRows.length, leaguesTargeted: selectedLeagues.length,
+        requestsRequested: selectedLeagues.length, dateFrom, dateTo,
+        fixturesInWindow: fixtureRows.length, leaguesTargeted: selectedLeagues.length,
       }, 429);
     }
 
-    let leaguesFetched = 0, updated = 0, unmatched = 0, ambiguous = 0, missingScores = 0;
+    let leaguesFetched = 0, updated = 0, alreadyCurrent = 0;
+    let unmatched = 0, ambiguous = 0, missingScores = 0;
     const diagnostics: any[] = [];
     const failures: any[] = [];
     const bySlug = new Map(fixtureRows.map((fixture: any) => [fixture.slug, fixture]));
@@ -144,12 +142,12 @@ Deno.serve(async (req: Request) => {
 
         for (const result of resultRows) {
           const date = matchDate(result);
-          if (targetDate && date !== targetDate) continue;
+          if (!date || date < dateFrom || date > dateTo) continue;
           const homeName = result.homeTeam ?? result.home_team ?? result.home ?? "";
           const awayName = result.awayTeam ?? result.away_team ?? result.away ?? "";
           const home = normalize(homeName);
           const away = normalize(awayName);
-          if (!date || !home || !away) continue;
+          if (!home || !away) continue;
 
           let candidates = localFixtures.filter((fixture: any) =>
             fixture.match_date === date &&
@@ -162,21 +160,23 @@ Deno.serve(async (req: Request) => {
 
           if (candidates.length === 0) {
             unmatched++;
-            if (diagnostics.length < 12) diagnostics.push({
+            if (diagnostics.length < 20) diagnostics.push({
               type: "unmatched", league, date, home: homeName, away: awayName,
             });
             continue;
           }
           if (candidates.length !== 1) {
             ambiguous++;
-            if (diagnostics.length < 12) diagnostics.push({ type: "ambiguous", league, date, home: homeName, away: awayName });
+            if (diagnostics.length < 20) diagnostics.push({
+              type: "ambiguous", league, date, home: homeName, away: awayName,
+            });
             continue;
           }
 
           const score = goals(result);
           if (!score) {
             missingScores++;
-            if (diagnostics.length < 12) diagnostics.push({
+            if (diagnostics.length < 20) diagnostics.push({
               type: "missing-score", league, date, keys: Object.keys(result),
               score: result.score ?? null, result: result.result ?? null,
             });
@@ -185,7 +185,10 @@ Deno.serve(async (req: Request) => {
 
           const fixture = candidates[0];
           if (fixture.result_status === "finished" &&
-              fixture.home_score === score[0] && fixture.away_score === score[1]) continue;
+              fixture.home_score === score[0] && fixture.away_score === score[1]) {
+            alreadyCurrent++;
+            continue;
+          }
 
           const { error: updateError } = await db.from("football_charts_matches").update({
             status: "finished", home_score: score[0], away_score: score[1],
@@ -206,19 +209,22 @@ Deno.serve(async (req: Request) => {
 
     return json({
       ok: failures.length === 0,
-      duePicks: pending?.length ?? 0,
-      dueFixtures: fixtureRows.length,
-      targetDate,
+      dateFrom, dateTo,
+      fixturesInWindow: fixtureRows.length,
+      fixturesWithLeague: fixtureRows.length - missingLeagueFixtures,
       leaguesTargeted: selectedLeagues.length,
       leaguesFetched,
+      providerRequestsReserved: selectedLeagues.length,
       resultsUpdated: updated,
+      alreadyCurrent,
       unmatched,
       ambiguous,
       missingScores,
       missingLeagueFixtures,
       diagnostics,
-      failures: failures.slice(0, 15),
-      source: "Football Charts finished-results endpoint; only leagues containing overdue pending picks are queried.",
+      failures: failures.slice(0, 20),
+      source: "Football Charts results endpoint; all cached fixtures in the date window are checked, independently of Vorscore picks.",
+      settlement: "The existing settle-daily-picks job grades matched picks and accumulators from stored final scores; no additional provider requests are needed.",
       finishedAt: new Date().toISOString(),
     }, failures.length ? 207 : 200);
   } catch (error) {
