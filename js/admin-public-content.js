@@ -346,13 +346,6 @@
     $('accPreviewStatus').textContent=date===today()?'Live date preview: published records are shown exactly as the public Strategy Desk sees them; if none exists, the model-ranked suggestion is shown as an unpublished preview.':'Historical preview: only saved published/settled slips are shown; the public model fallback is available for today only.';
   }
   function renderAccumulatorRecords(){
-    renderAccumulatorRecords();
-  }
-  async function loadAccumulators(){
-    $('accRows').innerHTML='<tr><td colspan="8">Loading…</td></tr>';
-    const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
-    if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
-    state.accumulators=data||[];
     const q=($('accSearch')?.value||'').trim().toLowerCase(),productFilter=$('accProductFilter')?.value||'',resultFilter=$('accResultFilter')?.value||'';
     const visible=state.accumulators.filter(r=>(!q||[r.title,r.product_key,r.prediction_date,...(r.selections||[]).flatMap(x=>[x.home_team,x.away_team,x.selection,x.label])].join(' ').toLowerCase().includes(q))&&(!productFilter||r.product_key===productFilter)&&(!resultFilter||r.result_status===resultFilter));
     $('accRows').innerHTML=visible.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td>'+((r.selections||[]).length)+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button>'+(r.publication_status==='published'&&r.result_status==='pending'?' <button type="button" class="icon-link" data-settle-acc="'+esc(r.id)+'">Settle</button>':'')+'</td></tr>').join('')||'<tr><td colspan="8">No matching accumulators.</td></tr>';
@@ -360,6 +353,13 @@
     $('accRows').querySelectorAll('[data-settle-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.settleAcc)));
     $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';$('accRecordsMeta').textContent=visible.length+' shown · '+state.accumulators.length+' loaded records';
     renderAccumulatorPerformance();
+  }
+  async function loadAccumulators(){
+    $('accRows').innerHTML='<tr><td colspan="8">Loading…</td></tr>';
+    const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
+    if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
+    state.accumulators=data||[];
+    renderAccumulatorRecords();
     await renderAccumulatorPreview();
   }
   function renderAccumulatorPerformance(){
