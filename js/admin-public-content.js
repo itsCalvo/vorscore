@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date());
-  const state = { picks: [], accumulators: [], editingPickId: null, editingAccumulatorId: null, selectedPickIds: new Set(), activeMarket: 'straight-wins' };
+  const state = { picks: [], accumulators: [], editingPickId: null, editingAccumulatorId: null, accumulatorEditorLegs: [], selectedPickIds: new Set(), activeMarket: 'straight-wins' };
   const products = { high_five:'Odds Five', super_10:'Odds Ten', vip_doubles:'Odds 2 VIP', vip_rollover:'Rollover VIP' };
 
   function status(el, message, ok=false){
@@ -165,7 +165,7 @@
     $('accDate').value=today();$('accProduct').value='high_five';$('accAudience').value='free';
     $('accTitle').value='Odds Five';$('accOdds').value='';$('accTarget').value='';
     $('accPublication').value='draft';$('accResult').value='pending';$('accNotes').value='';
-    $('accSelections').value='[]';$('accEditorTitle').textContent='Create accumulator';
+    $('accSelections').value='[]';state.accumulatorEditorLegs=[];renderAccumulatorLegEditor();$('accEditorTitle').textContent='Create accumulator';
     $('accSaveBtn').textContent='Save accumulator';$('accDeleteBtn').style.display='none';
     $('accManualSettlement').style.display='none';$('accManualLegs').innerHTML='';$('accManualStatus').textContent='';
   }
@@ -176,27 +176,50 @@
     $('accAudience').value=row.audience;$('accTitle').value=row.title||'';
     $('accOdds').value=row.combined_odds??'';$('accTarget').value=row.target_odds??'';
     $('accPublication').value=row.publication_status;$('accResult').value=row.result_status;
-    $('accNotes').value=row.notes||'';$('accSelections').value=JSON.stringify(row.selections||[],null,2);
+    $('accNotes').value=row.notes||'';$('accSelections').value=JSON.stringify(row.selections||[],null,2);state.accumulatorEditorLegs=(row.selections||[]).map(x=>({...x}));renderAccumulatorLegEditor();
     $('accEditorTitle').textContent='Edit '+(products[row.product_key]||row.product_key);
     $('accSaveBtn').textContent='Update accumulator';$('accDeleteBtn').style.display='inline-block';
     renderManualSettlement(row);
     $('accumulatorEditor').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  function renderAccumulatorLegEditor(){
+    const legs=state.accumulatorEditorLegs||[];
+    $('accLegEditor').innerHTML=legs.map((leg,i)=>'<div class="acc-leg-editor-row" data-acc-leg-row="'+i+'"><div class="acc-leg-editor-head"><strong>Leg '+(i+1)+'</strong><button type="button" class="icon-link danger" data-remove-acc-leg="'+i+'" '+(legs.length<=1?'disabled':'')+'>Remove</button></div><div class="grid acc-leg-fields"><div><label>Home team</label><input data-acc-leg="home_team" value="'+esc(leg.home_team||'')+'" placeholder="Home team"></div><div><label>Away team</label><input data-acc-leg="away_team" value="'+esc(leg.away_team||'')+'" placeholder="Away team"></div><div><label>Selection / market</label><input data-acc-leg="selection" value="'+esc(leg.selection||leg.label||'')+'" placeholder="e.g. HOME / Over 2.5"></div><div><label>Kickoff (EAT)</label><input data-acc-leg="kickoff_at" type="datetime-local" value="'+esc(localDateTime(leg.kickoff_at||leg.kickoff_time))+'"></div><div><label>Confidence (%)</label><input data-acc-leg="confidence" type="number" min="0" max="100" step="1" value="'+esc(leg.confidence??'')+'"></div><div><label>Decimal odds (optional)</label><input data-acc-leg="decimal_odds" type="number" min="1.01" step="0.01" value="'+esc(leg.decimal_odds??'')+'" placeholder="e.g. 1.45"></div></div></div>').join('')||'<div class="admin-acc-empty">No legs added yet. Add at least one selection.</div>';
+    $('accLegCount').textContent=legs.length+' leg'+(legs.length===1?'':'s');
+    $('accSelections').value=JSON.stringify(legs,null,2);
+    $('accLegEditor').querySelectorAll('[data-remove-acc-leg]').forEach(button=>button.addEventListener('click',()=>{state.accumulatorEditorLegs.splice(Number(button.dataset.removeAccLeg),1);renderAccumulatorLegEditor();}));
+  }
+  function readAccumulatorLegEditor(){
+    return [...$('accLegEditor').querySelectorAll('[data-acc-leg-row]')].map((row,index)=>{
+      const leg={...(state.accumulatorEditorLegs[index]||{})};
+      row.querySelectorAll('[data-acc-leg]').forEach(input=>{
+        const key=input.dataset.accLeg,value=input.value.trim();
+        if(key==='kickoff_at'){if(value)leg.kickoff_at=isoFromLocal(value);else delete leg.kickoff_at;delete leg.kickoff_time;}
+        else if(key==='confidence'){if(value==='')delete leg.confidence;else leg.confidence=Number(value);}
+        else if(key==='decimal_odds'){if(value==='')delete leg.decimal_odds;else leg.decimal_odds=Number(value);}
+        else if(value)leg[key]=value;else delete leg[key];
+      });
+      if(!leg.label)leg.label=leg.selection||'Selection';
+      return leg;
+    });
+  }
+  $('accAddLegBtn').addEventListener('click',()=>{state.accumulatorEditorLegs.push({home_team:'',away_team:'',selection:'',label:'',confidence:null});renderAccumulatorLegEditor();});
+  $('accLegSyncBtn').addEventListener('click',()=>{try{const parsed=JSON.parse($('accSelections').value);if(!Array.isArray(parsed))throw new Error('Expected a JSON array.');state.accumulatorEditorLegs=parsed.map(x=>({...x}));renderAccumulatorLegEditor();status('accStatus','Structured editor refreshed from advanced JSON.',true);}catch(error){status('accStatus','Could not read advanced JSON: '+error.message);}});
   function renderManualSettlement(row){
-    const enabled=row.audience==='vip'&&['vip_doubles','vip_rollover'].includes(row.product_key)&&row.publication_status==='published';
+    const enabled=row.publication_status==='published'&&row.result_status==='pending';
     $('accManualSettlement').style.display=enabled?'block':'none';
     if(!enabled)return;
     const legs=Array.isArray(row.selections)?row.selections:[];
-    $('accManualLegs').innerHTML='<table class="admin-acc-legs"><thead><tr><th>Fixture / selection</th><th>Result</th><th>Home score</th><th>Away score</th></tr></thead><tbody>'+legs.map((leg,i)=>{
+    $('accManualLegs').innerHTML='<p class="blog-help">This settlement applies to free and VIP products. Every leg must be verified. If leg-level decimal odds are missing, the saved combined odds cannot be recalculated after voids.</p><table class="admin-acc-legs"><thead><tr><th>Fixture / selection</th><th>Result</th><th>Home score</th><th>Away score</th></tr></thead><tbody>'+legs.map((leg,i)=>{
       const status=['won','lost','void'].includes(String(leg.result_status||'').toLowerCase())?String(leg.result_status).toLowerCase():'pending';
       return '<tr><td><strong>'+esc(leg.home_team||'Home')+' vs '+esc(leg.away_team||'Away')+'</strong><small>'+esc(leg.label||leg.selection||'Selection')+'</small></td><td><select data-manual-result="'+i+'"><option value="pending"'+(status==='pending'?' selected':'')+'>Pending</option><option value="won"'+(status==='won'?' selected':'')+'>Won</option><option value="lost"'+(status==='lost'?' selected':'')+'>Lost</option><option value="void"'+(status==='void'?' selected':'')+'>Void</option></select></td><td><input aria-label="Home score" data-manual-home="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_home_score??'')+'"></td><td><input aria-label="Away score" data-manual-away="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_away_score??'')+'"></td></tr>';
     }).join('')+'</tbody></table>';
     $('accManualSettleBtn').disabled=false;
-    $('accManualSettleBtn').textContent='Confirm manual settlement';
+    $('accManualSettleBtn').textContent='Confirm settlement';
   }
   $('accManualSettleBtn').addEventListener('click',async()=>{
     const row=state.accumulators.find(x=>x.id===state.editingAccumulatorId);
-    if(!row||row.audience!=='vip'||!['vip_doubles','vip_rollover'].includes(row.product_key)||row.publication_status!=='published'){status('accManualStatus','Select a published VIP Double or Rollover first.');return;}
+    if(!row||row.publication_status!=='published'||row.result_status!=='pending'){status('accManualStatus','Select a published, unsettled accumulator first.');return;}
     const original=Array.isArray(row.selections)?row.selections:[];
     const now=new Date().toISOString();
     let legs;
@@ -212,6 +235,7 @@
     });}catch(error){status('accManualStatus',error.message||String(error));return;}
     if(!legs.length||legs.some(x=>!['won','lost','void'].includes(String(x.result_status)))){status('accManualStatus','Set every selection to Won, Lost or Void before confirming.');return;}
     if(legs.some(x=>(x.final_home_score!==undefined&&(!Number.isInteger(x.final_home_score)||x.final_home_score<0))||(x.final_away_score!==undefined&&(!Number.isInteger(x.final_away_score)||x.final_away_score<0)))){status('accManualStatus','Scores must be whole numbers of zero or more.');return;}
+    if(legs.some(x=>(x.final_home_score===undefined)!==(x.final_away_score===undefined))){status('accManualStatus','Each leg must have both final scores or neither.');return;}
     const states=legs.map(x=>x.result_status);
     const result=states.includes('lost')?'lost':states.every(x=>x==='void')?'void':'won';
     const resultLabel=result==='won'?'WON':result==='lost'?'MISS':'VOID';
@@ -221,14 +245,13 @@
       const notes=(row.notes||'').replace(/\n?\[MANUAL SETTLEMENT[^\]]*\]/g,'');
       const update=await supabaseClient.from('daily_accumulators').update({selections:legs,result_status:result,settled_at:now,notes:(notes+'\n[MANUAL SETTLEMENT '+now+']').trim()}).eq('id',row.id).eq('publication_status','published');
       if(update.error)throw update.error;
-      status('accManualStatus','Saved as '+resultLabel+'. Sending the VIP result announcement…',true);
-      const sessionResult=await supabaseClient.auth.getSession();
-      const accessToken=sessionResult?.data?.session?.access_token;
-      if(!accessToken)throw new Error('Settlement saved, but your admin session is unavailable. Refresh the settlement job from the backend.');
-      const response=await fetch(SUPABASE_URL+'/functions/v1/settle-daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:'{}'});
-      const body=await response.json().catch(()=>({}));
-      if(!response.ok||body.ok===false)throw new Error('Settlement saved. Telegram announcement could not be confirmed; retry the settlement job. '+(body.error||response.status));
-      status('accManualStatus','Settlement saved as '+resultLabel+'. VIP result announcement check completed.',true);
+      status('accManualStatus','Settlement saved as '+resultLabel+'. '+(oddsAvailable?'Combined odds recalculated after void legs.':'Saved combined odds retained: one or more legs have no decimal odds.'),true);
+      if(row.audience==='vip'){
+        const sessionResult=await supabaseClient.auth.getSession();
+        const accessToken=sessionResult?.data?.session?.access_token;
+        if(accessToken){const response=await fetch(SUPABASE_URL+'/functions/v1/settle-daily-picks',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:'{}'});const body=await response.json().catch(()=>({}));if(!response.ok||body.ok===false)status('accManualStatus','Settlement saved. VIP Telegram announcement was not confirmed: '+(body.error||response.status));}
+        else status('accManualStatus','Settlement saved. VIP Telegram announcement was not attempted because the admin session is unavailable.');
+      }
       await loadAccumulators();
       if(state.accumulators.find(x=>x.id===row.id))editAccumulator(row.id);
     }catch(error){
@@ -315,13 +338,15 @@
   }
   async function loadAccumulators(){
     $('accRows').innerHTML='<tr><td colspan="7">Loading…</td></tr>';
-    const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+    const {data,error}=await supabaseClient.from('daily_accumulators').select('*').order('prediction_date',{ascending:false}).order('created_at',{ascending:false}).range(0,499);
     if(error){$('accRows').innerHTML='<tr><td colspan="7">'+esc(error.message)+'</td></tr>';return;}
     state.accumulators=data||[];
-    $('accRows').innerHTML=state.accumulators.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button>'+(r.audience==='vip'&&['vip_doubles','vip_rollover'].includes(r.product_key)&&r.publication_status==='published'&&r.result_status==='pending'?' <button type="button" class="icon-link" data-settle-acc="'+esc(r.id)+'">Settle</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">No accumulators yet.</td></tr>';
+    const q=($('accSearch')?.value||'').trim().toLowerCase(),productFilter=$('accProductFilter')?.value||'',resultFilter=$('accResultFilter')?.value||'';
+    const visible=state.accumulators.filter(r=>(!q||[r.title,r.product_key,r.prediction_date,...(r.selections||[]).flatMap(x=>[x.home_team,x.away_team,x.selection,x.label])].join(' ').toLowerCase().includes(q))&&(!productFilter||r.product_key===productFilter)&&(!resultFilter||r.result_status===resultFilter));
+    $('accRows').innerHTML=visible.map(r=>'<tr><td>'+esc(r.prediction_date)+'</td><td>'+esc(products[r.product_key]||r.product_key)+'</td><td>'+esc(r.audience)+'</td><td>'+esc(r.publication_status)+'</td><td>'+esc(r.result_status)+'</td><td>'+((r.combined_odds??'—')+' / target '+(r.target_odds??'—'))+'</td><td>'+((r.selections||[]).length)+'</td><td><button type="button" class="icon-link" data-edit-acc="'+esc(r.id)+'">Edit</button>'+(r.publication_status==='published'&&r.result_status==='pending'?' <button type="button" class="icon-link" data-settle-acc="'+esc(r.id)+'">Settle</button>':'')+'</td></tr>').join('')||'<tr><td colspan="8">No matching accumulators.</td></tr>';
     $('accRows').querySelectorAll('[data-edit-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.editAcc)));
     $('accRows').querySelectorAll('[data-settle-acc]').forEach(b=>b.addEventListener('click',()=>editAccumulator(b.dataset.settleAcc)));
-    $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';$('accRecordsMeta').textContent=state.accumulators.length+' records · all four product keys';
+    $('accMeta').textContent=state.accumulators.length+' accumulator records · all four product keys';$('accRecordsMeta').textContent=visible.length+' shown · '+state.accumulators.length+' loaded records';
     await renderAccumulatorPreview();
   }
   function validateAccumulatorForPublish(payload){
@@ -348,7 +373,7 @@
   $('accProduct').addEventListener('change',()=>{if(!state.editingAccumulatorId)$('accTitle').value=products[$('accProduct').value]||$('accProduct').value;});
   $('accSaveBtn').addEventListener('click',async()=>{
     let selections;
-    try{selections=JSON.parse($('accSelections').value);}catch(_){status('accStatus','Selections must be valid JSON.');return;}
+    try{selections=readAccumulatorLegEditor();$('accSelections').value=JSON.stringify(selections,null,2);}catch(error){status('accStatus','Could not read selections: '+error.message);return;}
     const selectedProduct=$('accProduct').value;const minSelections=selectedProduct==='vip_rollover'?1:2;const maxSelections=['vip_doubles','vip_rollover'].includes(selectedProduct)?3:10;if(!Array.isArray(selections)||selections.length<minSelections||selections.length>maxSelections){status('accStatus',selectedProduct==='vip_rollover'?'Rollover needs 1–3 selections.':selectedProduct==='vip_doubles'?'VIP Double needs exactly 3 selections.':'An accumulator needs between 2 and 10 selections.');return;}if(selectedProduct==='vip_doubles'&&selections.length!==3){status('accStatus','VIP Double needs exactly 3 selections.');return;}
     const targetInput=$('accTarget').value.trim();
     const target=targetInput===''?null:Number(targetInput);
@@ -357,9 +382,15 @@
     const odds=$('accOdds').value===''?null:Number($('accOdds').value);
     if(odds!==null&&(!Number.isFinite(odds)||odds<=1)){status('accStatus','Combined odds must be greater than 1.');return;}
     const publication=$('accPublication').value;
-    const payload={prediction_date:$('accDate').value,product_key:$('accProduct').value,audience:$('accAudience').value,title:$('accTitle').value.trim(),selections,combined_odds:odds,target_odds:target,publication_status:publication,result_status:$('accResult').value,notes:$('accNotes').value.trim()||null,published_at:publication==='draft'?null:new Date().toISOString(),settled_at:$('accResult').value==='pending'?null:new Date().toISOString()};
+    const existing=state.accumulators.find(x=>x.id===state.editingAccumulatorId);
+    if(existing&&existing.publication_status==='published'&&existing.result_status==='pending'&&$('accResult').value!=='pending'){status('accStatus','Use the verified settlement panel to record a result. Do not set the overall result directly.');return;}
+    if(existing&&existing.publication_status==='settled'&&($('accResult').value!==existing.result_status||publication!=='settled')){status('accStatus','A settled record cannot be reopened or have its result changed through the editor.');return;}
+    const allLegOdds=selections.length>0&&selections.every(x=>Number.isFinite(Number(x.decimal_odds))&&Number(x.decimal_odds)>1);
+    const calculatedOdds=allLegOdds?selections.reduce((total,x)=>total*Number(x.decimal_odds),1):null;
+    const finalOdds=allLegOdds?Number(calculatedOdds.toFixed(4)):odds;
+    const payload={prediction_date:$('accDate').value,product_key:$('accProduct').value,audience:$('accAudience').value,title:$('accTitle').value.trim(),selections,combined_odds:finalOdds,target_odds:target,publication_status:existing?.publication_status==='settled'?'settled':publication,result_status:existing?.result_status==='settled'?existing.result_status:$('accResult').value,notes:$('accNotes').value.trim()||null,published_at:existing?.published_at||(publication==='draft'?null:new Date().toISOString()),settled_at:existing?.settled_at||(existing?.publication_status==='settled'?existing.settled_at:null)};
     if(!payload.title||!payload.prediction_date){status('accStatus','Date and title are required.');return;}
-    if(publication!=='draft'){
+    if(publication!=='draft'&&payload.publication_status!=='settled'){
       const issues=validateAccumulatorForPublish(payload);
       if(issues.length){status('accStatus','Publishing blocked: '+issues.join(' '));return;}
       if(!confirm('This will publish/update '+payload.title+' on the public product page. Confirm every leg, kickoff, selection and combined odds.'))return;
