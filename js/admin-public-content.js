@@ -212,7 +212,7 @@
     const legs=Array.isArray(row.selections)?row.selections:[];
     $('accManualLegs').innerHTML='<p class="blog-help">This settlement applies to free and VIP products. Every leg must be verified. If leg-level decimal odds are missing, the saved combined odds cannot be recalculated after voids.</p><table class="admin-acc-legs"><thead><tr><th>Fixture / selection</th><th>Result</th><th>Home score</th><th>Away score</th></tr></thead><tbody>'+legs.map((leg,i)=>{
       const status=['won','lost','void'].includes(String(leg.result_status||'').toLowerCase())?String(leg.result_status).toLowerCase():'pending';
-      return '<tr><td><strong>'+esc(leg.home_team||'Home')+' vs '+esc(leg.away_team||'Away')+'</strong><small>'+esc(leg.label||leg.selection||'Selection')+'</small></td><td><select data-manual-result="'+i+'"><option value="pending"'+(status==='pending'?' selected':'')+'>Pending</option><option value="won"'+(status==='won'?' selected':'')+'>Won</option><option value="lost"'+(status==='lost'?' selected':'')+'>Lost</option><option value="void"'+(status==='void'?' selected':'')+'>Void</option></select></td><td><input aria-label="Home score" data-manual-home="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_home_score??'')+'"></td><td><input aria-label="Away score" data-manual-away="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_away_score??'')+'"></td></tr>';
+      return '<tr><td><strong>'+esc(leg.home_team||'Home')+' vs '+esc(leg.away_team||'Away')+'</strong><small>'+esc(leg.label||leg.selection||'Selection')+'</small></td><td><select data-manual-result="'+i+'" '+(status!=='pending'?'disabled':'')+'><option value="pending"'+(status==='pending'?' selected':'')+'>Pending</option><option value="won"'+(status==='won'?' selected':'')+'>Won</option><option value="lost"'+(status==='lost'?' selected':'')+'>Lost</option><option value="void"'+(status==='void'?' selected':'')+'>Void</option></select></td><td><input aria-label="Home score" data-manual-home="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_home_score??'')+'"></td><td><input aria-label="Away score" data-manual-away="'+i+'" type="number" min="0" step="1" style="width:76px" value="'+(leg.final_away_score??'')+'"></td></tr>';
     }).join('')+'</tbody></table>';
     $('accManualSettleBtn').disabled=false;
     $('accManualSettleBtn').textContent='Confirm settlement';
@@ -225,6 +225,8 @@
     let legs;
     try{legs=original.map((leg,i)=>{
       const result=$('accManualLegs').querySelector('[data-manual-result="'+i+'"]').value;
+      const prior=String(leg.result_status||'pending').toLowerCase();
+      if(['won','lost','void'].includes(prior)&&result!==prior)throw new Error('Previously verified leg results cannot be overwritten in this settlement.');
       const homeValue=$('accManualLegs').querySelector('[data-manual-home="'+i+'"]').value;
       const awayValue=$('accManualLegs').querySelector('[data-manual-away="'+i+'"]').value;
       if((homeValue==='')!==(awayValue===''))throw new Error('Enter both scores for a fixture, or leave both blank.');
