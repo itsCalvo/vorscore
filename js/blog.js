@@ -45,6 +45,41 @@
     if (!canonical) { canonical = document.createElement('link'); canonical.rel='canonical'; document.head.appendChild(canonical); }
     canonical.href = new URL('blog.html#'+encodeURIComponent(post.slug), window.location.href).href;
     const reader = document.getElementById('articleReader');
+    let readerCover = document.getElementById('readerCover');
+    if (!readerCover) {
+      readerCover = document.createElement('img');
+      readerCover.id = 'readerCover';
+      readerCover.alt = '';
+      readerCover.style.cssText = 'display:none;width:100%;max-height:360px;object-fit:cover;border-radius:16px;margin:18px 0 8px';
+      document.getElementById('readerTitle').insertAdjacentElement('afterend', readerCover);
+    }
+    let imageCredit = document.getElementById('readerImageAttribution');
+    if (!imageCredit) {
+      imageCredit = document.createElement('p');
+      imageCredit.id = 'readerImageAttribution';
+      imageCredit.style.cssText = 'display:none;font-size:12px;opacity:.72;margin:0 0 18px';
+      readerCover.insertAdjacentElement('afterend', imageCredit);
+    }
+    if (post.cover_image_url && /^https:\/\//i.test(post.cover_image_url)) {
+      readerCover.src = post.cover_image_url;
+      readerCover.alt = post.title + ' cover image';
+      readerCover.style.display = 'block';
+      imageCredit.textContent = post.image_attribution ? 'Image: ' + post.image_attribution : 'Image source: Wikimedia Commons';
+      imageCredit.style.display = 'block';
+      if (post.image_source_url && /^https:\/\//i.test(post.image_source_url)) {
+        const sourceLink = document.createElement('a');
+        sourceLink.href = post.image_source_url;
+        sourceLink.target = '_blank';
+        sourceLink.rel = 'noopener noreferrer';
+        sourceLink.textContent = ' View source';
+        imageCredit.appendChild(sourceLink);
+      }
+    } else {
+      readerCover.removeAttribute('src');
+      readerCover.style.display = 'none';
+      imageCredit.textContent = '';
+      imageCredit.style.display = 'none';
+    }
     reader.hidden = false;
     reader.scrollIntoView({ behavior:'smooth', block:'start' });
   }
