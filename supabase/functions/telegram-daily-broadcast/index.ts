@@ -25,6 +25,14 @@ function timeEAT(v: string | null) {
   const d = new Date(v); if (Number.isNaN(d.getTime())) return "Time TBC";
   return new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d) + " EAT";
 }
+async function currentFeedFresh(admin: any) {
+  const q = await admin.from("football_charts_matches").select("fetched_at")
+    .not("fetched_at", "is", null).order("fetched_at", { ascending: false }).limit(1).maybeSingle();
+  if (q.error) throw q.error;
+  const fetchedAt = Date.parse(q.data?.fetched_at || "");
+  const ageHours = Number.isFinite(fetchedAt) ? Math.max(0, (Date.now() - fetchedAt) / 3600000) : null;
+  return { fresh: ageHours !== null && ageHours <= 36, age_hours: ageHours === null ? null : Number(ageHours.toFixed(1)) };
+}
 function isFreshPick(p: any, now = new Date()) {
   const computed = Date.parse(p.model_computed_at || "");
   const through = Date.parse(String(p.model_data_through || "") + "T00:00:00Z");
@@ -125,6 +133,11 @@ async function resultsMessage(admin: any, token: string, date: string) {
   return { yesterday, picks: rows.length, settled: settled.length, pending, wins, losses, voids };
 }
 async function betOfDay(admin: any, token: string, date: string) {
+  const feed = await currentFeedFresh(admin);
+  if (!feed.fresh) {
+    await sendTelegram(token, "🌅 <b>VORSCORE | BET OF THE DAY</b>\n\nThe fixture feed is stale. No outdated selection will be promoted.");
+    return { sent: true, reason: "Stale fixture feed.", feed_age_hours: feed.age_hours };
+  }
   const q = await admin.from("daily_prediction_picks")
     .select("id,prediction_date,kickoff_at,league,home_team,away_team,market,selection,label,probability,confidence,model_computed_at,model_data_through")
     .eq("prediction_date", date).order("confidence", { ascending: false }).order("probability", { ascending: false });
@@ -160,11 +173,12 @@ async function betOfDay(admin: any, token: string, date: string) {
   return { sent: true, pick_id: featured.id, mode, fresh_candidates: freshRows.length };
 }
 async function freePicks(admin: any, token: string, date: string) {
+  const feed = await currentFeedFresh(admin);
   const q = await admin.from("daily_prediction_picks").select("id,kickoff_at,league,home_team,away_team,market_key,market,selection,label,confidence,probability,model_computed_at,model_data_through")
     .eq("prediction_date", date).in("market_key", ["straight-wins", "btts"])
     .order("confidence", { ascending: false }).order("probability", { ascending: false });
   if (q.error) throw q.error;
-  const rows = (q.data || []).filter((p: any) => isFreshPick(p));
+  const rows = feed.fresh ? (q.data || []).filter((p: any) => isFreshPick(p)) : [];
   const straight = rows.filter((p: any) => p.market_key === "straight-wins").slice(0, 5);
   const btts = rows.filter((p: any) => p.market_key === "btts").slice(0, 5);
   const section = (title: string, group: any[]) => group.length
@@ -172,7 +186,9 @@ async function freePicks(admin: any, token: string, date: string) {
     : "<b>" + title + "</b>\nNo eligible published selections today.";
   await sendTelegram(token, [
     "⚽ <b>VORSCORE | TODAY'S FREE PICKS</b>",
-    "📅 " + esc(date) + " · Top selections ranked by confidence", "",
+    feed.fresh
+      ? "📅 " + esc(date) + " · Top selections ranked by confidence"
+      : "⚠️ Fixture feed stale (" + esc(feed.age_hours ?? "unknown") + "h). No outdated picks are published.", "",
     section("🏆 STRAIGHT WINS", straight), "",
     section("⚽ GG · BOTH TEAMS TO SCORE", btts), "",
     "Confidence is displayed out of 10. Estimates, not guarantees. 18+ only.",
