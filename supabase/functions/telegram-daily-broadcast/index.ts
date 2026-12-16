@@ -70,7 +70,7 @@ async function resultsMessage(admin: any, token: string, date: string) {
     .select("id,prediction_date,market_key,home_team,away_team,label,selection,result_status,final_home_score,final_away_score,match_date")
     .eq("prediction_date", yesterday).order("market_key", { ascending: true });
   if (q.error) throw q.error;
-  const rows = (q.data || []).filter((p: any) => isFreshPick(p));
+  const rows = q.data || [];
   if (!rows.length) {
     await sendTelegram(token, "📊 <b>VORSCORE · YESTERDAY'S RESULTS</b>\n\nNo published predictions were recorded for " + esc(yesterday) + ".");
     return { yesterday, picks: 0, settled: 0 };
@@ -164,7 +164,7 @@ async function freePicks(admin: any, token: string, date: string) {
     .eq("prediction_date", date).in("market_key", ["straight-wins", "btts"])
     .order("confidence", { ascending: false }).order("probability", { ascending: false });
   if (q.error) throw q.error;
-  const rows = q.data || [];
+  const rows = (q.data || []).filter((p: any) => isFreshPick(p));
   const straight = rows.filter((p: any) => p.market_key === "straight-wins").slice(0, 5);
   const btts = rows.filter((p: any) => p.market_key === "btts").slice(0, 5);
   const section = (title: string, group: any[]) => group.length
