@@ -18,9 +18,12 @@
 
   function articleCard(post){
     const searchText = `${post.title} ${post.excerpt} ${post.category}`.toLowerCase();
+    const isLive = post.story_type && post.story_type !== 'evergreen';
+    const coverLabel = isLive ? (post.story_type === 'transfers' ? 'TRANSFER WATCH' : post.story_type === 'gossip' ? 'SPORTS TALK' : 'LIVE STORY') : (post.cover_label || 'GUIDE');
+    const freshness = post.story_updated_at ? ' · Updated ' + new Date(post.story_updated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}) : '';
     return `<article class="article-card" data-topic="${VorScore.escapeHtml(post.category)}" data-search="${VorScore.escapeHtml(searchText)}">
-      <div class="article-art ${VorScore.escapeHtml(post.cover_tone || 'navy')}" ${post.cover_image_url && /^https:\/\//i.test(post.cover_image_url) ? `style="background-image:linear-gradient(180deg,rgba(8,15,28,.12),rgba(8,15,28,.78)),url('${VorScore.escapeHtml(post.cover_image_url)}');background-size:cover;background-position:center"` : ''}><span>${VorScore.escapeHtml(post.cover_label || 'GUIDE')}</span></div>
-      <div class="article-body"><div class="article-meta">${VorScore.escapeHtml(categoryLabel(post.category))} · ${VorScore.escapeHtml(post.reading_minutes || 5)} min read</div><h2>${VorScore.escapeHtml(post.title)}</h2><p>${VorScore.escapeHtml(post.excerpt)}</p><a class="read-link" href="#articleReader" data-slug="${VorScore.escapeHtml(post.slug)}">Read guide →</a></div>
+      <div class="article-art ${VorScore.escapeHtml(post.cover_tone || 'navy')}" ${post.cover_image_url && /^https:\/\//i.test(post.cover_image_url) ? `style="background-image:linear-gradient(180deg,rgba(8,15,28,.12),rgba(8,15,28,.78)),url('${VorScore.escapeHtml(post.cover_image_url)}');background-size:cover;background-position:center"` : ''}><span>${VorScore.escapeHtml(coverLabel)}</span></div>
+      <div class="article-body"><div class="article-meta">${VorScore.escapeHtml(categoryLabel(post.category))}${freshness} · ${VorScore.escapeHtml(post.reading_minutes || 5)} min read</div><h2>${VorScore.escapeHtml(post.title)}</h2><p>${VorScore.escapeHtml(post.excerpt)}</p><a class="read-link" href="#articleReader" data-slug="${VorScore.escapeHtml(post.slug)}">Read story →</a></div>
     </article>`;
   }
 
