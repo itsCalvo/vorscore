@@ -56,7 +56,6 @@ function bind(){
  $("#archivePrev").addEventListener("click",()=>{if(state.oldest&&state.date>state.oldest)loadDate(shift(state.date,-1));});
  $("#archiveNext").addEventListener("click",()=>{if(state.date<today())loadDate(shift(state.date,1));});
  document.querySelectorAll("[data-offset]").forEach(b=>b.addEventListener("click",()=>loadDate(shift(today(),Number(b.dataset.offset)))));
- $("#archiveOldest").addEventListener("click",()=>{if(state.oldest)loadDate(state.oldest);});
 }
 async function init(){
  if(!supabaseClient){$("#archiveLoadStatus").textContent="Database connection unavailable";return;}
