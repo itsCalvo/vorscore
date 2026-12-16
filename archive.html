@@ -11,12 +11,15 @@
 <nav class="nav-links" aria-label="Main navigation"><a href="index.html">Today</a><a href="products.html">Accumulators</a><a class="active" href="archive.html">Results</a><a href="blog.html">Analysis blog</a></nav><div class="nav-status"><span class="dot"></span>Verified record</div></header>
 <main>
 <section class="hero archive-hero archive-hero-simple archive-intro"><div><p class="eyebrow">VORSCORE · PERFORMANCE</p><h1>Results <em>Archive</em></h1><p class="hero-copy">A clear record of published picks and verified outcomes. Choose a date, then filter by market.</p></div><div class="archive-proof"><span class="archive-proof-dot"></span><span><strong>Verified outcomes</strong><small>Unsettled picks stay pending until a final score is confirmed.</small></span></div></section>
-<section class="stats" aria-label="Prediction performance">
-<div class="stat"><div class="stat-label">Published picks</div><div class="stat-value" id="archiveTotal">—</div><div class="stat-sub">Saved predictions</div></div>
-<div class="stat"><div class="stat-label">Settled</div><div class="stat-value" id="archiveSettled">—</div><div class="stat-sub">Won + lost + void</div></div>
-<div class="stat"><div class="stat-label">Wins</div><div class="stat-value" id="archiveWins">—</div><div class="stat-sub">Correct selections</div></div>
-<div class="stat"><div class="stat-label">Hit rate</div><div class="stat-value" id="archiveRate">—</div><div class="stat-sub">Wins ÷ (wins + losses)</div></div>
+<section class="stats archive-performance" aria-label="Historical prediction performance">
+<div class="stat"><div class="stat-label">Past picks</div><div class="stat-value" id="archiveTotal">—</div><div class="stat-sub">Kickoff has passed</div></div>
+<div class="stat"><div class="stat-label">Won</div><div class="stat-value" id="archiveWins">—</div><div class="stat-sub">Correct selections</div></div>
+<div class="stat"><div class="stat-label">Lost</div><div class="stat-value" id="archiveLosses">—</div><div class="stat-sub">Incorrect selections</div></div>
+<div class="stat"><div class="stat-label">Void</div><div class="stat-value" id="archiveVoids">—</div><div class="stat-sub">Excluded from hit rate</div></div>
+<div class="stat"><div class="stat-label">Pending</div><div class="stat-value" id="archivePending">—</div><div class="stat-sub">Awaiting verified result</div></div>
+<div class="stat archive-rate-stat"><div class="stat-label">Hit rate</div><div class="stat-value" id="archiveRate">—</div><div class="stat-sub" id="archiveRateNote">Wins ÷ (wins + losses)</div></div>
 </section>
+<p class="archive-performance-note">Hit rate uses graded wins and losses only. Void and pending picks are excluded. Figures include past-kickoff picks in the published archive.</p>
 <section class="archive-section">
 <div class="archive-section-head"><div><p class="eyebrow">BROWSE THE LEDGER · EAT</p><h2>Daily results</h2></div><div class="archive-date-count" id="archiveDateStatus">Loading archive…</div></div>
 <div class="archive-date-tools"><button class="archive-day-button" id="archivePrev" type="button">← Previous day</button><label class="archive-date-label">Selected date<input id="archiveDate" type="date" aria-label="Choose results date"></label><button class="archive-day-button" id="archiveNext" type="button">Next day →</button></div>
@@ -29,4 +32,4 @@
 </section>
 </main>
 <footer class="footer"><div>© <span id="year"></span> VorScore. Historical outcomes are not guarantees of future results.</div><div><a href="index.html">Daily picks</a> · <a href="products.html">Accumulators</a></div></footer>
-</div><script src="config.js"></script><script src="js/site-content.js?v=1"></script><script src="js/archive.js?v=2"></script><script>document.getElementById("year").textContent=new Date().getFullYear();</script></body></html>
+</div><script src="config.js"></script><script src="js/site-content.js?v=1"></script><script src="js/archive.js?v=3"></script><script>document.getElementById("year").textContent=new Date().getFullYear();</script></body></html>
