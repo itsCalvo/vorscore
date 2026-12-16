@@ -576,7 +576,7 @@
       <div class="grid">
         <div class="span3"><label for="fixture-search">Find a cached fixture</label><div class="autocomplete-wrapper"><input id="fixture-search" type="text" placeholder="Search team, league, or country..." autocomplete="off"><div id="fixture-suggestions" class="suggestions" role="listbox"></div></div><button class="btn-save" id="searchFixturesBtn" type="button">Search fixtures</button><div id="fixtureSearchStatus" class="status-msg" aria-live="polite"></div><div id="fixture-results" class="fixture-results"></div><div id="selectedFixture" class="selected-fixture"></div><input type="hidden" id="fixture-id"><input type="hidden" id="home-team"><input type="hidden" id="away-team"><input type="hidden" id="league-name"><input type="hidden" id="kickoff-time"></div>
         <div class="span3 date-actions"><div><label for="fixtureDate">Fixture date</label><input id="fixtureDate" type="date"></div><button class="today-btn" id="todayFixtureBtn" type="button">Today</button></div>
-        <div class="span3 todays-fixtures"><button id="sync-fixtures-btn" class="sync-fixtures-btn" type="button">Sync Today's Fixtures</button></div>
+        <div class="span3 todays-fixtures"><button id="sync-fixtures-btn" class="sync-fixtures-btn" type="button">Refresh Football Charts</button></div>
       </div>
       <details class="admin-fold fixture-manual-fold"><summary><span><b>Enter fixture manually</b><small>Use only when the fixture cannot be found in the cache.</small></span><span class="fold-state">Show</span></summary>
         <div class="grid">
@@ -1198,30 +1198,33 @@
   async function syncTodaysFixtures(){
     const button = document.getElementById('sync-fixtures-btn');
     button.disabled = true;
-    button.innerHTML = '<span class="search-spinner" aria-hidden="true"></span>Syncing fixtures...';
+    button.innerHTML = '<span class="search-spinner" aria-hidden="true"></span>Refreshing Football Charts...';
     try{
       const { data:{ session }, error: sessionError } = await supabaseClient.auth.getSession();
-      if(sessionError || !session) throw new Error('No active session');
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/sync-today-fixtures`, { method:'POST', headers:{ apikey:SUPABASE_ANON_KEY, Authorization:`Bearer ${session.access_token}` } });
-      if(!response.ok) throw new Error('Sync failed');
+      if(sessionError || !session) throw new Error('Sign in again to refresh fixtures.');
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/football-charts-sync`, {
+        method:'POST',
+        headers:{
+          apikey:SUPABASE_ANON_KEY,
+          Authorization:`Bearer ${session.access_token}`,
+          'Content-Type':'application/json'
+        },
+        body:JSON.stringify({mode:'priority'})
+      });
       let result = {};
       try{ result = await response.json(); }catch(_parseError){}
-      if(Array.isArray(result.fixtures)){
-        console.table(result.fixtures.map(fixture => ({
-          id: fixture?.fixture?.id || fixture?.fixture_id,
-          status: fixture?.fixture?.status?.short || fixture?.api_status,
-          home: fixture?.teams?.home?.name || fixture?.home_team,
-          away: fixture?.teams?.away?.name || fixture?.away_team,
-        })));
-        const importableFixtures = result.fixtures.filter(fixture => IMPORTABLE_STATUSES.includes(fixture?.fixture?.status?.short || fixture?.api_status));
-        console.log('Importing fixtures:', importableFixtures.length);
+      if(!response.ok) throw new Error(result.error || `Refresh failed (${response.status}).`);
+      const summary = `Football Charts refreshed: ${Number(result.matchesUpserted || 0)} fixtures across ${Number(result.leaguesFetched || 0)} leagues.`;
+      if(result.ok === false || Number(result.leaguesFailed || 0) > 0){
+        showSearchMessage(summary + ` ${Number(result.leaguesFailed || 0)} league requests failed; check System Health.`, 'error');
+      }else{
+        showSearchMessage(summary, 'success');
       }
-      showSearchMessage(`Today's fixtures synced${result.count != null ? `: ${result.count}` : ''}.`, 'success');
-    }catch(_error){
-      showSearchMessage('Unable to sync today\'s fixtures. Please try again.', 'error');
+    }catch(error){
+      showSearchMessage(error?.message || 'Unable to refresh Football Charts. Please try again.', 'error');
     }finally{
       button.disabled = false;
-      button.textContent = "Sync Today's Fixtures";
+      button.textContent = 'Refresh Football Charts';
     }
   }
 
