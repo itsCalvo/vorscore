@@ -133,7 +133,6 @@
     const voids=rows.filter(r=>r.result_status==='void').length;
     const pending=rows.length-wins-losses-voids,graded=wins+losses;
     $('anaPicks').textContent=rows.length.toLocaleString('en-KE');
-    $('anaSettled').textContent=graded.toLocaleString('en-KE');
     $('anaWins').textContent=wins.toLocaleString('en-KE');
     $('anaLosses').textContent=losses.toLocaleString('en-KE');
     $('anaVoids').textContent=voids.toLocaleString('en-KE');
