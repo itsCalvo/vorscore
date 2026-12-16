@@ -71,8 +71,20 @@
       setStatus("Article generated and saved safely as a draft. Review it before publishing.", true);
       if (typeof window.loadBlogPosts === "function") await window.loadBlogPosts();
     } catch (error) {
-      const message = error?.context?.json?.error || error?.message || "Generation failed. Check the Edge Function logs.";
-      setStatus(message);
+      let message = error?.message || "Generation failed.";
+      const response = error?.context;
+      if (response && typeof response.clone === "function") {
+        try {
+          const payload = await response.clone().json();
+          message = payload?.error || payload?.message || message;
+        } catch {
+          try {
+            const raw = await response.clone().text();
+            if (raw) message = raw.slice(0, 700);
+          } catch { /* retain the original error */ }
+        }
+      }
+      setStatus(message + " (If this persists, send this exact message.)");
     } finally {
       button.disabled = false;
       button.textContent = "✦ Generate article draft";
