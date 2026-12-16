@@ -301,7 +301,7 @@ Deno.serve(async (req: Request) => {
       final_home_score: r.final_home_score ?? null,
       final_away_score: r.final_away_score ?? null,
     }));
-    const selected = saved.filter((p: any) => {
+    const selected = feedStale ? [] : saved.filter((p: any) => {
       const computedAge = ageHours(p.model_computed_at, now);
       const throughAge = ageDays(p.model_data_through, today);
       return computedAge !== null && computedAge <= MAX_MODEL_AGE_HOURS
@@ -314,8 +314,8 @@ Deno.serve(async (req: Request) => {
         : id.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace("2 5", "2.5").replace("1 5", "1.5").replace("3 5", "3.5"),
       picks: selected.filter((p: any) => p.category === id),
     })).filter((g) => g.picks.length > 0);
-    const modelAges = selected.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
-    const dataThroughDates = selected.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
+    const modelAges = saved.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
+    const dataThroughDates = saved.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
     const filteredStaleSnapshotPicks = saved.length - selected.length;
 
     return json({

@@ -41,7 +41,14 @@ Deno.serve(async(req:Request)=>{
  const auth=await db.rpc("verify_vorscore_cron_secret",{candidate:req.headers.get("x-cron-secret")});
  if(auth.error||auth.data!==true)return json({ok:false,error:"Unauthorized."},401);
  const date=eatDate();
- try{
+  try{
+   const feed=await db.from("football_charts_matches").select("fetched_at").not("fetched_at","is",null).order("fetched_at",{ascending:false}).limit(1).maybeSingle();
+   if(feed.error)throw feed.error;
+   const feedFetchedAt=Date.parse(feed.data?.fetched_at||"");
+   const feedAgeHours=Number.isFinite(feedFetchedAt)?Math.max(0,(Date.now()-feedFetchedAt)/3600000):null;
+   if(feedAgeHours===null||feedAgeHours>36){
+    return json({ok:true,date,feed_stale:true,feed_age_hours:feedAgeHours===null?null:Number(feedAgeHours.toFixed(1)),source_rows:0,fresh_rows:0,excluded_stale_rows:0,results:[]});
+   }
   const q=await db.from("daily_prediction_picks")
    .select("id,fixture_slug,match_date,kickoff_at,league,country,home_team,away_team,market_key,market,selection,label,probability,confidence,quality_score,model_computed_at,model_data_through")
    .eq("prediction_date",date).in("market_key",MARKETS);
