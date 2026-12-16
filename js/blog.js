@@ -18,7 +18,7 @@
   function articleCard(post){
     const searchText = `${post.title} ${post.excerpt} ${post.category}`.toLowerCase();
     return `<article class="article-card" data-topic="${VorScore.escapeHtml(post.category)}" data-search="${VorScore.escapeHtml(searchText)}">
-      <div class="article-art ${VorScore.escapeHtml(post.cover_tone || 'navy')}"><span>${VorScore.escapeHtml(post.cover_label || 'GUIDE')}</span></div>
+      <div class="article-art ${VorScore.escapeHtml(post.cover_tone || 'navy')}" ${post.cover_image_url && /^https:\/\//i.test(post.cover_image_url) ? `style="background-image:linear-gradient(180deg,rgba(8,15,28,.12),rgba(8,15,28,.78)),url('${VorScore.escapeHtml(post.cover_image_url)}');background-size:cover;background-position:center"` : ''}><span>${VorScore.escapeHtml(post.cover_label || 'GUIDE')}</span></div>
       <div class="article-body"><div class="article-meta">${VorScore.escapeHtml(categoryLabel(post.category))} · ${VorScore.escapeHtml(post.reading_minutes || 5)} min read</div><h2>${VorScore.escapeHtml(post.title)}</h2><p>${VorScore.escapeHtml(post.excerpt)}</p><a class="read-link" href="#articleReader" data-slug="${VorScore.escapeHtml(post.slug)}">Read guide →</a></div>
     </article>`;
   }
@@ -28,7 +28,22 @@
     if(!post) return;
     document.getElementById('readerMeta').textContent = `${categoryLabel(post.category)} · ${post.reading_minutes || 5} min read`;
     document.getElementById('readerTitle').textContent = post.title;
-    document.getElementById('readerContent').textContent = post.content || post.excerpt;
+    const contentEl = document.getElementById('readerContent');
+    const safe = value => VorScore.escapeHtml(value);
+    contentEl.innerHTML = (post.content || post.excerpt).split(/\n\s*\n/).map(block => {
+      const line = block.trim();
+      if (!line) return '';
+      if (/^(#{1,3}\s+|[A-Z][^.!?]{4,85}$)/.test(line)) return '<h3>'+safe(line.replace(/^#{1,3}\s+/,''))+'</h3>';
+      return '<p>'+safe(line).replace(/\n/g,'<br>')+'</p>';
+    }).join('');
+    const seoTitle = post.seo_title || post.title;
+    const seoDescription = post.seo_description || post.excerpt;
+    document.title = seoTitle + ' | VorScore Tips';
+    const description = document.querySelector('meta[name="description"]');
+    if (description) description.setAttribute('content', seoDescription);
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) { canonical = document.createElement('link'); canonical.rel='canonical'; document.head.appendChild(canonical); }
+    canonical.href = new URL('blog.html#'+encodeURIComponent(post.slug), window.location.href).href;
     const reader = document.getElementById('articleReader');
     reader.hidden = false;
     reader.scrollIntoView({ behavior:'smooth', block:'start' });
