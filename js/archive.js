@@ -69,7 +69,7 @@ function bind(){
  document.querySelectorAll("[data-offset]").forEach(b=>b.addEventListener("click",()=>loadDate(shift(today(),Number(b.dataset.offset)))));
 }
 async function init(){
- if(!supabaseClient){$("#archiveLoadStatus").textContent="Database connection unavailable";return;}
+ if(!supabaseClient){$("#archiveLoadStatus").textContent="Results can’t load right now. Please refresh in a moment.";return;}
  bind();$("#archiveDate").max=today();$("#archiveDate").value=state.date;
  try{
   const rows=await readAll();const dates=rows.map(x=>x.prediction_date).filter(Boolean).sort();
