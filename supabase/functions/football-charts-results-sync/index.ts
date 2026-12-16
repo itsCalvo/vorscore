@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
       fixture.result_status !== "finished" || fixture.home_score === null || fixture.away_score === null
     );
     const allowedDates = new Set(fixtureRows.map((fixture: any) => fixture.match_date).filter(Boolean));
-    const selectedLeagues = [...new Set([
+    let selectedLeagues = [...new Set([
       ...unresolvedBacklogRows.map((fixture: any) => fixture.league_code),
       ...fixtureRows.map((fixture: any) => fixture.league_code),
     ].filter(Boolean))] as string[];
@@ -130,16 +130,38 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { data: budget, error: budgetError } = await db.rpc("reserve_football_charts_api_budget", {
-      p_requests: selectedLeagues.length,
+    let budget = false;
+    let budgetError: any = null;
+    const fullRequestCount = selectedLeagues.length;
+    const fullBudget = await db.rpc("reserve_football_charts_api_budget", {
+      p_requests: fullRequestCount,
       p_purpose: "results-daily-fixture-archive",
     });
+    budget = fullBudget.data === true;
+    budgetError = fullBudget.error;
     if (budgetError) throw budgetError;
-    if (budget !== true) {
+    // If the full archive batch no longer fits today's request budget, prioritize overdue picks.
+    // This keeps settlement diagnostics/results moving without starving the entire run.
+    if (!budget) {
+      const backlogLeagues = [...new Set(unresolvedBacklogRows.map((fixture: any) => fixture.league_code).filter(Boolean))] as string[];
+      if (backlogLeagues.length && backlogLeagues.length < fullRequestCount) {
+        const backlogBudget = await db.rpc("reserve_football_charts_api_budget", {
+          p_requests: backlogLeagues.length,
+          p_purpose: "results-overdue-backlog-priority",
+        });
+        if (backlogBudget.error) throw backlogBudget.error;
+        if (backlogBudget.data === true) {
+          selectedLeagues = backlogLeagues;
+          budget = true;
+        }
+      }
+    }
+    if (!budget) {
       return json({
         ok: false, error: "Daily provider safety budget reached; results import skipped.",
-        requestsRequested: selectedLeagues.length, dateFrom, dateTo,
-        fixturesInWindow: fixtureRows.length, leaguesTargeted: selectedLeagues.length,
+        requestsRequested: fullRequestCount, dateFrom, dateTo,
+        fixturesInWindow: fixtureRows.length, leaguesTargeted: fullRequestCount,
+        overduePriorityLeagues: [...new Set(unresolvedBacklogRows.map((fixture: any) => fixture.league_code).filter(Boolean))].length,
       }, 429);
     }
 
