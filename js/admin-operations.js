@@ -241,7 +241,6 @@
     const ids=['settleOverduePicks','settleOverdueFixtures','settleScoredFixtures','settleMissingFixtures'];
     ids.forEach(id=>{if($(id))$(id).textContent='…';});
     $('settleMonitorRows').innerHTML='<div class="ops-muted">Checking overdue picks, fixture diagnostics and verified scores…</div>';
-    if($('settleManualMsg'))$('settleManualMsg').textContent='';
     try{
       const now=new Date().toISOString();
       const {data:picks,error:picksError}=await supabaseClient.from('daily_prediction_picks')
