@@ -12,7 +12,8 @@
   ];
 
   function categoryLabel(category){
-    return category === 'slip_of_day' ? 'Slip Of The Day' : category.replace(/(^|_)(\w)/g, (_, separator, letter) => (separator ? ' ' : '') + letter.toUpperCase());
+    const labels = {news:'Latest News',transfers:'Transfers & Rumours',gossip:'Gossip & Controversy',analysis:'Analysis',strategy:'Strategy',explainer:'Explainer',slip_of_day:'Slip Of The Day'};
+    return labels[category] || String(category || 'Sports').replace(/(^|_)(\w)/g, (_, separator, letter) => (separator ? ' ' : '') + letter.toUpperCase());
   }
 
   function articleCard(post){
@@ -36,6 +37,35 @@
       if (/^(#{1,3}\s+|[A-Z][^.!?]{4,85}$)/.test(line)) return '<h3>'+safe(line.replace(/^#{1,3}\s+/,''))+'</h3>';
       return '<p>'+safe(line).replace(/\n/g,'<br>')+'</p>';
     }).join('');
+    let sourcePanel = document.getElementById('readerSources');
+    if (!sourcePanel) {
+      sourcePanel = document.createElement('section');
+      sourcePanel.id = 'readerSources';
+      sourcePanel.style.cssText = 'margin:22px 0;padding:16px;border:1px solid rgba(130,150,175,.25);border-radius:14px;background:rgba(130,150,175,.06)';
+      contentEl.insertAdjacentElement('afterend', sourcePanel);
+    }
+    const sourceList = Array.isArray(post.source_links) ? post.source_links.filter(item => item && /^https:\/\//i.test(item.url || '')) : [];
+    if (sourceList.length) {
+      const heading = document.createElement('h3'); heading.textContent = 'Sources & further reading';
+      const list = document.createElement('ul'); list.style.cssText = 'padding-left:20px;margin:10px 0 0';
+      sourceList.forEach(item => {
+        const li = document.createElement('li'), a = document.createElement('a');
+        a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = (item.source ? item.source + ': ' : '') + (item.title || 'Original report');
+        li.appendChild(a); list.appendChild(li);
+      });
+      sourcePanel.replaceChildren(heading,list); sourcePanel.hidden = false;
+    } else { sourcePanel.replaceChildren(); sourcePanel.hidden = true; }
+
+    let conversionPanel = document.getElementById('readerConversion');
+    if (!conversionPanel) {
+      conversionPanel = document.createElement('section');
+      conversionPanel.id = 'readerConversion';
+      conversionPanel.style.cssText = 'margin:24px 0 8px;padding:22px;border-radius:16px;background:#17263a;border:1px solid rgba(240,180,60,.3);color:#f4f6fa';
+      sourcePanel.insertAdjacentElement('afterend', conversionPanel);
+    }
+    conversionPanel.innerHTML = '<p style="margin:0 0 6px;color:#f0b43c;font-weight:800;letter-spacing:.08em;font-size:11px">STAY AHEAD OF THE GAME</p><h3 style="margin:0 0 8px">Get the next story before it gets buried.</h3><p style="margin:0 0 14px;color:#c3ccda">Join the free VorScore Telegram channel for match updates, breaking football stories and daily picks. Want the full premium picks and slips? Explore VIP access.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a href="https://t.me/+ID9q-oPgahM3ZTNk" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#f0b43c;color:#171006;padding:11px 15px;border-radius:9px;font-weight:800;text-decoration:none">Join free Telegram channel →</a><a href="subscribe.html" style="display:inline-block;border:1px solid rgba(240,180,60,.55);color:#f5d58c;padding:11px 15px;border-radius:9px;font-weight:800;text-decoration:none">Explore VIP access</a></div>';
+
     const seoTitle = post.seo_title || post.title;
     const seoDescription = post.seo_description || post.excerpt;
     document.title = seoTitle + ' | VorScore Tips';
