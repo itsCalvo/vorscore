@@ -206,6 +206,8 @@
       ambiguous_exact_match:'Multiple exact candidates — manual review',
       exact_slug_missing_score:'Exact fixture found, score missing',
       exact_team_match_missing_score:'Exact teams found, score missing',
+      exact_slug_date_mismatch:'Exact fixture slug found on a different provider date',
+      exact_teams_date_mismatch:'Exact teams found on a different provider date',
       exact_match_not_saved:'Exact provider match needs review',
       possible_team_name_variant:'Possible team-name variant — not auto-matched',
       no_provider_result_for_fixture_date:'No provider result for this fixture date'
@@ -277,8 +279,11 @@
       const cards=waiting.map(f=>{
         const diag=diagBySlug.get(f.slug),linked=overdue.filter(p=>p.fixture_slug===f.slug).length;
         const candidates=Array.isArray(diag?.provider_candidates)?diag.provider_candidates:[];
-        const candidateText=candidates.length?candidates.map(x=>(x.home||'?')+' vs '+(x.away||'?')+' · '+(x.score?x.score.join('–'):'no score')+(x.exact_teams?' · exact teams':'')+(x.exact_slug?' · exact slug':'')).join(' | '):'No same-date provider candidates were recorded.';
-        return '<div class="settle-fixture-card"><div class="settle-fixture-head"><div><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><small>'+esc(f.match_date||'Date unavailable')+' · '+esc(f.league_code||'No league code')+' · '+linked+' pending picks</small></div><span class="match-status">'+esc(diagnosticLabel(diag?.reason))+'</span></div><div class="blog-help">'+esc(candidateText)+'<br>Checked: '+(diag?.checked_at?esc(dt(diag.checked_at)):'No diagnostic run recorded yet')+'</div><div class="settle-score-entry"><label>Home <input type="number" min="0" step="1" inputmode="numeric" data-home-score="'+esc(f.slug)+'" placeholder="0"></label><label>Away <input type="number" min="0" step="1" inputmode="numeric" data-away-score="'+esc(f.slug)+'" placeholder="0"></label><button type="button" class="today-btn" data-manual-score data-slug="'+esc(f.slug)+'" data-fixture="'+esc(f.home_team+' vs '+f.away_team)+'">Verify score</button></div></div>';
+        const summary=candidates.find(x=>x.diagnostic_summary);
+        const providerCandidates=candidates.filter(x=>!x.diagnostic_summary);
+        const candidateText=providerCandidates.length?providerCandidates.map(x=>(x.home||'?')+' vs '+(x.away||'?')+' · '+(x.date||'date unknown')+(x.same_date?' · date match':' · date mismatch')+' · '+(x.score?x.score.join('–'):'no score')+(x.exact_teams?' · exact teams':'')+(x.exact_slug?' · exact slug':'')).join(' | '):'No matching provider fixture rows were recorded.';
+        const diagnosticStats=summary?'Provider rows: '+summary.provider_result_count+' · same date: '+summary.same_date_result_count+' · exact slug: '+summary.exact_slug_count+' · exact teams: '+summary.exact_teams_count+' · partial team candidates: '+summary.partial_team_count:'';
+        return '<div class="settle-fixture-card"><div class="settle-fixture-head"><div><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><small>'+esc(f.match_date||'Date unavailable')+' · '+esc(f.league_code||'No league code')+' · '+linked+' pending picks</small></div><span class="match-status">'+esc(diagnosticLabel(diag?.reason))+'</span></div><div class="blog-help">'+esc(diagnosticStats)+'<br>'+esc(candidateText)+'<br>Checked: '+(diag?.checked_at?esc(dt(diag.checked_at)):'No diagnostic run recorded yet')+'</div><div class="settle-score-entry"><label>Home <input type="number" min="0" step="1" inputmode="numeric" data-home-score="'+esc(f.slug)+'" placeholder="0"></label><label>Away <input type="number" min="0" step="1" inputmode="numeric" data-away-score="'+esc(f.slug)+'" placeholder="0"></label><button type="button" class="today-btn" data-manual-score data-slug="'+esc(f.slug)+'" data-fixture="'+esc(f.home_team+' vs '+f.away_team)+'">Verify score</button></div></div>';
       }).join('');
       $('settleFixtureDiagnostics').innerHTML=cards||'<div class="ops-muted">No overdue fixtures currently need manual score verification.</div>';
       $('settleFixtureDiagnostics').querySelectorAll('[data-manual-score]').forEach(button=>button.addEventListener('click',()=>saveManualFixtureScore(button)));
