@@ -9,7 +9,7 @@
   panel.innerHTML = `
     <div class="overview-head">
       <div><div class="eyebrow">AI CONTENT ENGINE</div><h2 style="margin:0">Autoblog Studio</h2>
-      <p class="overview-note">Manual drafts plus five automatically generated evergreen articles per day. Scheduled automation publishes only articles that pass content checks and have a reusable, attributed cover image.</p></div>
+      <p class="overview-note">Manual drafts plus five daily sports stories selected from a live desk that scans news feeds every 30 minutes. Breaking news, transfer reports and match reactions are prioritised; evergreen explainers are the fallback.</p></div>
       <span class="badge">5 ARTICLES / DAY · AUTOMATED</span>
     </div>
     <div class="grid">
@@ -18,7 +18,7 @@
       <div class="span3"><label for="autoblogSources">Source notes (required for current news, transfers, match-specific claims)</label><textarea id="autoblogSources" rows="4" placeholder="Paste verified facts, source excerpts, dates and links. Leave empty only for evergreen guides."></textarea></div>
     </div>
     <div class="form-actions"><button class="btn-save" id="autoblogGenerate" type="button">✦ Generate article draft</button><button class="btn-cancel" id="autoblogClear" type="button">Clear</button></div>
-    <div class="status-msg" id="autoblogStatus" aria-live="polite">Automation runs daily at 07:00, 10:00, 13:00, 16:00 and 19:00 East Africa Time. Manual generations remain drafts.</div>
+    <div class="status-msg" id="autoblogStatus" aria-live="polite">Live desk scans every 30 minutes. Publishing slots: 07:00, 10:00, 13:00, 16:00 and 19:00 EAT. Manual generations remain drafts.</div>
     <div id="autoblogResult" style="display:none;margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.025)"></div>
   `;
   blogPanel.parentNode.insertBefore(panel, blogPanel);
@@ -109,7 +109,7 @@
   panel.dataset.adminView = 'blog';
   panel.innerHTML = `
     <div class="overview-head"><div><div class="eyebrow">EDITORIAL CONTROL</div><h2 style="margin:0">Content calendar</h2>
-    <p class="overview-note">Review drafts, upcoming scheduled posts and published articles. The daily engine publishes automatically after quality and image-licensing checks. Failed image or quality checks remain drafts for review.</p></div>
+    <p class="overview-note">Review drafts, upcoming scheduled posts and published articles. Live stories require source checks and a relevant, openly licensed photo. Single-source rumours or stories without a suitable image remain drafts.</p></div>
     <button class="btn-cancel" id="autoblogRefresh" type="button">Refresh</button></div>
     <div class="grid" id="autoblogStats"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
@@ -117,7 +117,7 @@
       <input id="autoblogSearch" type="search" placeholder="Search title or category" aria-label="Search articles" style="flex:1;min-width:180px">
     </div>
     <div class="blog-table-wrap"><table><thead><tr><th>Article</th><th>Status</th><th>Schedule / publish date</th><th>SEO</th><th>Actions</th></tr></thead><tbody id="autoblogCalendarRows"><tr><td colspan="5">Loading content…</td></tr></tbody></table></div>
-    <p class="blog-help">Quality gate: 250+ words, useful excerpt, HTTPS cover URL when supplied, unique slug, SEO title and description. The generator targets 650–850 words. Automated publishing requires 600+ words, four or more section headings, a valid excerpt and an attributed reusable image. Items that fail stay as drafts.</p>
+    <p class="blog-help">Quality gate: 250+ words, useful excerpt, HTTPS cover URL when supplied, unique slug, SEO title and description. Live-story scoring combines recency, independent outlet coverage and available trend signals; it is not a search-volume metric. Automated publishing requires source corroboration, 600+ words, four or more section headings, a valid excerpt and an attributed wide photograph. Items that fail stay as drafts.</p>
   `;
   host.parentNode.insertBefore(panel, host.nextSibling);
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
