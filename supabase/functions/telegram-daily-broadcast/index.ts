@@ -290,7 +290,7 @@ Deno.serve(async (req: Request) => {
   if (!allowed.includes(slot)) return json({ ok: false, error: "Invalid slot.", allowed_slots: allowed }, 400);
   const date = dateNairobi();
   if (slot === "test") {
-    const message_id = await sendTelegram(admin, "🧪 <b>VORSCORE TEST</b>\n\nPublic channel delivery is working. This is a test message; no action is needed.", "test", date);
+    const message_id = await sendTelegram(admin, token, "🧪 <b>VORSCORE TEST</b>\n\nPublic channel delivery is working. This is a test message; no action is needed.", "test", date);
     return json({ ok: true, sent: true, date, slot, destination: CHAT_ID, message_id });
   }
   const claimed = await claimSlot(admin, date, slot);
