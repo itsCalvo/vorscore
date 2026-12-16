@@ -88,7 +88,7 @@ Deno.serve(async(req:Request)=>{
     const {data:authorized,error:authError}=await admin.rpc("verify_vorscore_cron_secret",{candidate:cronSecret});
     if(authError||authorized!==true) return json({ok:false,error:"Unauthorized."},401);
   } else {
-    const tokenMatch=(req.headers.get("authorization")||"").match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch=(req.headers.get("authorization")||"").match(/^Bearer\s+(.+)$/i);
     if(!tokenMatch) return json({ok:false,error:"Administrator session required."},401);
     const {data:userData,error:userError}=await admin.auth.getUser(tokenMatch[1]);
     const user=userData?.user;
