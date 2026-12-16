@@ -16,10 +16,21 @@ const meta=s=>({"won":["✓","Won","status-won"],"lost":["✕","Lost","status-lo
 const rate=(w,l)=>w+l?((w/(w+l))*100).toFixed(1)+"%":"—";
 const state={date:today(),oldest:null,market:"straight-wins",rows:[]};
 const FIELDS="id,prediction_date,fixture_slug,kickoff_at,league,country,home_team,away_team,market_key,selection,label,confidence,result_status,final_home_score,final_away_score";
-async function readAll(){let all=[],from=0;for(let i=0;i<30;i++){const {data,error}=await supabaseClient.from("daily_prediction_picks").select("prediction_date,kickoff_at").lte("kickoff_at",new Date().toISOString()).order("prediction_date",{ascending:true}).range(from,from+999);if(error)throw error;const batch=data||[];all.push(...batch);if(batch.length<1000)break;from+=1000;}return all;}
+async function readAll(){let all=[],from=0;for(let i=0;i<30;i++){const {data,error}=await supabaseClient.from("daily_prediction_picks").select("prediction_date,kickoff_at,result_status").lte("kickoff_at",new Date().toISOString()).order("prediction_date",{ascending:true}).range(from,from+999);if(error)throw error;const batch=data||[];all.push(...batch);if(batch.length<1000)break;from+=1000;}return all;}
 function updateGlobal(rows){
- const w=rows.filter(x=>x.result_status==="won").length,l=rows.filter(x=>x.result_status==="lost").length,v=rows.filter(x=>x.result_status==="void").length;
- $("#archiveTotal").textContent=rows.length;$("#archiveSettled").textContent=w+l+v;$("#archiveWins").textContent=w;$("#archiveRate").textContent=rate(w,l);
+ const statuses=rows.map(x=>String(x.result_status||"pending").toLowerCase());
+ const w=statuses.filter(x=>x==="won").length;
+ const l=statuses.filter(x=>x==="lost").length;
+ const v=statuses.filter(x=>x==="void").length;
+ const p=statuses.filter(x=>!["won","lost","void"].includes(x)).length;
+ const graded=w+l;
+ $("#archiveTotal").textContent=rows.length.toLocaleString("en-KE");
+ $("#archiveWins").textContent=w.toLocaleString("en-KE");
+ $("#archiveLosses").textContent=l.toLocaleString("en-KE");
+ $("#archiveVoids").textContent=v.toLocaleString("en-KE");
+ $("#archivePending").textContent=p.toLocaleString("en-KE");
+ $("#archiveRate").textContent=rate(w,l);
+ $("#archiveRateNote").textContent=graded?graded.toLocaleString("en-KE")+" graded · "+w+"W / "+l+"L":"No graded picks yet";
 }
 function renderTabs(){
  $("#archiveMarketTabs").innerHTML=markets.map(([id,label])=>{const n=state.rows.filter(x=>x.market_key===id).length;return '<button class="market-tab'+(state.market===id?' active':'')+'" type="button" role="tab" aria-selected="'+(state.market===id)+'" data-market="'+id+'">'+esc(label)+' <span>'+n+'</span></button>';}).join("");
