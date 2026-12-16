@@ -48,7 +48,7 @@ function renderSuggestion(productLabel,legs,rank){
 }
 async function load(){
  $("accumulatorDate").textContent="For "+today()+" · Kenya time";
- if(!window.supabase||!supabaseClient){["highFiveResult","super10Result"].forEach(id=>$(id).innerHTML="<strong>Unavailable</strong><span>Database connection unavailable.</span>");return;}
+ if(!window.supabase||!supabaseClient){["highFiveResult","super10Result"].forEach(id=>$(id).innerHTML="<strong>Unavailable</strong><span>Please refresh in a moment.</span>");return;}
  const [{data,error},dailyResponse]=await Promise.all([
   supabaseClient.from("daily_accumulators").select("prediction_date,product_key,selections,combined_odds,result_status,publication_status").eq("prediction_date",today()).eq("audience","free").in("product_key",["high_five","super_10"]).in("publication_status",["published","settled"]).order("created_at",{ascending:false}),
   fetch(SUPABASE_URL+"/functions/v1/daily-picks",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}"})

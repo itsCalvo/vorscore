@@ -47,7 +47,7 @@ function render(){
  document.querySelectorAll("[data-date]").forEach(b=>b.classList.toggle("active",b.dataset.date===state.date));
 }
 async function load(){
- if(typeof supabaseClient==="undefined"||!supabaseClient){$("#matchGrid").innerHTML='<div class="empty-state"><strong>Database connection unavailable.</strong>Check public Supabase configuration.</div>';return;}
+ if(typeof supabaseClient==="undefined"||!supabaseClient){$("#matchGrid").innerHTML='<div class="empty-state"><strong>Fixtures can’t load right now.</strong>Please refresh in a moment.</div>';return;}
  $("#matchGrid").innerHTML='<div class="empty-state">Loading upcoming fixture feed…</div>';
  const since=new Date(Date.now()-7*86400000).toISOString().slice(0,10);const {data,error}=await supabaseClient.from("football_charts_matches").select("slug,match_date,kickoff_at,kickoff_utc,status,league_code,country,league_name,home_team,away_team,home_score,away_score,result_status,result_fetched_at,provider_url,model_predictions,selected_model,model_computed_at,model_data_through,model_stale,matches_behind,model_ready,attribution,fetched_at").gte("match_date",since).order("match_date",{ascending:false}).order("kickoff_at",{ascending:false}).limit(1500);
  if(error){$("#matchGrid").innerHTML='<div class="empty-state"><strong>Could not load fixture feed.</strong>'+esc(error.message)+'</div>';return;}
@@ -61,5 +61,5 @@ $("#searchMatches").addEventListener("input",e=>{state.search=e.target.value.tri
 $("#leagueFilter").addEventListener("change",e=>{state.league=e.target.value;state.visibleLimit=25;render();});
 $("#refreshFeed").addEventListener("click",load);
 $("#loadMoreMatches").addEventListener("click",()=>{state.visibleLimit+=25;render();});
-const today=eatDate(new Date());$("#dateToday").textContent="Today · "+today;$("#dateTomorrow").textContent="Tomorrow · "+eatDate(new Date(Date.now()+86400000));load();
+const today=eatDate(new Date());const shortDay=d=>d.toLocaleDateString("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"});$("#dateToday").textContent="Today · "+shortDay(new Date());$("#dateTomorrow").textContent="Tomorrow · "+shortDay(new Date(Date.now()+86400000));load();
 })();

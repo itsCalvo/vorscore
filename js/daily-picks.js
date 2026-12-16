@@ -56,7 +56,7 @@ if(activeId)$("#dailyGroups").innerHTML=renderGroup(ordered.find(g=>g.id===activ
 else $("#dailyGroups").innerHTML='<div class="empty-state"><strong>No valid picks to publish.</strong> The board will remain empty rather than inventing selections.</div>';
 }
 async function load(){
-if(!window.supabase||!SUPABASE_URL||!SUPABASE_ANON_KEY){$("#boardMessage").textContent="Supabase configuration unavailable.";return;}
+if(!window.supabase||!SUPABASE_URL||!SUPABASE_ANON_KEY){$("#boardMessage").textContent="Picks can’t load right now. Please refresh in a moment.";return;}
 try{
 const response=await fetch(SUPABASE_URL+"/functions/v1/daily-picks",{method:"POST",headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}"});
 const data=await response.json();
