@@ -726,7 +726,7 @@
 
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
-<script src="js/admin-public-content.js?v=10"></script>
+<script src="js/admin-public-content.js?v=11"></script>
 <script src="js/admin-vip-tips.js?v=5"></script>
 <script src="js/admin-operations.js?v=9"></script>
 <script>
@@ -1411,7 +1411,7 @@
     const words = payload.content.split(/\s+/).filter(Boolean).length;
     if(words < 250) editorialIssues.push('Article is under 250 words.');
     if(payload.excerpt.length < 35 || payload.excerpt.length > 220) editorialIssues.push('Excerpt should be 35–220 characters.');
-    if(!/^https:\/\/\//i.test(payload.cover_image_url || '') && payload.cover_image_url) editorialIssues.push('Cover image must use an HTTPS URL.');
+    if(!/^https:\/\//i.test(payload.cover_image_url || '') && payload.cover_image_url) editorialIssues.push('Cover image must use an HTTPS URL.');
     if(payload.status === 'scheduled' && (!payload.scheduled_at || Date.parse(payload.scheduled_at) <= Date.now())) editorialIssues.push('Choose a future schedule time.');
     if(editorialIssues.length && !confirm('Editorial checks found issues:\\n• '+editorialIssues.join('\\n• ')+'\\n\\nSave anyway as a draft?')) return;
     if(editorialIssues.length) { payload.status='draft'; payload.scheduled_at=null; document.getElementById('b_status').value='draft'; }
