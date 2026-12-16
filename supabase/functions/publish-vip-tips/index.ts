@@ -48,9 +48,51 @@ function buildRollover(matches:any[]){
  else rule=NO_PICKS;
  return {picks:chosen.map(m=>leg(m,"OVER_1_5")),rule};
 }
-async function telegram(token:string,text:string){
- const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:VIP_CHANNEL_ID,text,parse_mode:"HTML",disable_web_page_preview:true})});
- const data=await response.json();if(!data?.ok)throw new Error("Telegram sendMessage failed: "+String(data?.description||response.status));return data.result;
+async function recordTelegramAttempt(db: any, input: any) {
+  try {
+    let attempt = 1;
+    if (input.correlation_key) {
+      const prior = await db.from("telegram_delivery_attempts").select("attempt_number").eq("correlation_key", input.correlation_key).order("attempt_number", { ascending: false }).limit(1).maybeSingle();
+      if (!prior.error && prior.data?.attempt_number) attempt = Number(prior.data.attempt_number) + 1;
+    }
+    const { error } = await db.from("telegram_delivery_attempts").insert({
+      publisher: input.publisher, slot: input.slot, destination_chat_id: String(input.chat_id), destination_label: input.destination_label,
+      status: input.status, message_id: input.message_id ?? null, error_code: input.error_code ?? null,
+      error_description: input.error_description ? String(input.error_description).slice(0, 500) : null,
+      response_summary: input.response_summary || {}, message_preview: String(input.message || "").replace(/<[^>]*>/g, "").slice(0, 240),
+      correlation_key: input.correlation_key || null, attempt_number: attempt, duration_ms: input.duration_ms ?? null,
+      sent_at: input.status === "sent" ? new Date().toISOString() : null
+    });
+    if (error) console.error("Telegram delivery log insert failed", error.message);
+  } catch (error) { console.error("Telegram delivery logger failed", String(error)); }
+}
+async function sendTelegramLogged(db: any, token: string, chatId: string, destinationLabel: string, message: string, meta: any, extra: Record<string, unknown> = {}) {
+  const started = Date.now(); let logged = false;
+  const record = async (status: string, response: any, errorDescription?: string) => recordTelegramAttempt(db, {
+    publisher: meta.publisher, slot: meta.slot, chat_id: chatId, destination_label: destinationLabel, status,
+    message_id: response?.result?.message_id ?? null, error_code: response?.error_code ?? null,
+    error_description: errorDescription || response?.description || null,
+    response_summary: response ? { ok: response.ok === true, error_code: response.error_code ?? null, description: response.description ?? null, message_id: response.result?.message_id ?? null, telegram_date: response.result?.date ?? null } : {},
+    message, correlation_key: meta.correlation_key, duration_ms: Date.now() - started
+  });
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true, ...extra })
+    });
+    let data: any = null; try { data = await response.json(); } catch { data = null; }
+    if (!response.ok || !data?.ok) {
+      await record("failed", data, String(data?.description || ("HTTP " + response.status))); logged = true;
+      throw new Error("Telegram sendMessage failed: " + String(data?.description || response.status));
+    }
+    await record("sent", data); logged = true; return data.result || {};
+  } catch (error) {
+    if (!logged) await record("failed", null, String(error));
+    throw error;
+  }
+}
+async function telegram(db:any,token:string,text:string,date:string,slot:string,correlationKey:string){
+ return await sendTelegramLogged(db,token,VIP_CHANNEL_ID,"VIP channel",text,{publisher:"publish-vip-tips",slot,correlation_key:correlationKey});
 }
 function tipMessage(product:string,date:string,picks:any[],source:"MD"|"AD"){
  const title=product==="vip_doubles"?"⚡ <b>VORSCORE</b>  <i>VIP DOUBLE</i>":"🔁 <b>VORSCORE</b>  <i>VIP ROLLOVER</i>";
@@ -114,13 +156,8 @@ async function notifyMainGroup(db:any,token:string,date:string,eventKey:string) 
    [{text:"⚡ SUBSCRIBE TO DOUBLE",url:"https://t.me/vorscorebot?start=double"}],
    [{text:"👤 CHAT DIRECTLY WITH ADMIN",url:"tg://user?id=470435987"}]
   ]};
-  const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{
-   method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({chat_id:groupId,text,parse_mode:"HTML",disable_web_page_preview:true,reply_markup})
-  });
-  const sent=await response.json();
-  if(!sent?.ok) throw new Error(String(sent?.description||response.status));
-  return {status:"sent",message_id:sent.result?.message_id??null,proof_days:4};
+  const sent=await sendTelegramLogged(db,token,groupId,"Public channel",text,{publisher:"publish-vip-tips",slot:"vip_promo",correlation_key:"vip-promo:"+date+":"+eventKey},{reply_markup});
+  return {status:"sent",message_id:sent.message_id??null,proof_days:4};
  } catch(error) {
   await db.from("group_updates").delete().eq("update_date",date).eq("update_type",updateType);
   throw error;
@@ -130,7 +167,7 @@ async function notifyMainGroup(db:any,token:string,date:string,eventKey:string) 
 async function postOnce(db:any,date:string,product:string,type:string,text:string,accumulatorId:string|null,payload:any){
  const prior=await db.from("telegram_vip_tip_posts").select("id,message_id").eq("prediction_date",date).eq("product_key",product).eq("post_type",type).maybeSingle();
  if(prior.error)throw prior.error;if(prior.data)return {status:"already_posted",message_id:prior.data.message_id};
- const sent=await telegram(Deno.env.get("TELEGRAM_BOT_TOKEN")!,text);
+ const sent=await telegram(db,Deno.env.get("TELEGRAM_BOT_TOKEN")!,text,date,product+"_"+type,"vip:"+date+":"+product+":"+type);
  const ins=await db.from("telegram_vip_tip_posts").insert({prediction_date:date,product_key:product,post_type:type,accumulator_id:accumulatorId,chat_id:VIP_CHANNEL_ID,message_id:sent.message_id,payload});
  if(ins.error)throw ins.error;
  return {status:"posted",message_id:sent.message_id};
