@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
       const slugCandidates = slugCandidatesAnyDate.filter((row: any) => matchDate(row) === fixture.match_date);
       const exactCandidates = exactCandidatesAnyDate.filter((row: any) => matchDate(row) === fixture.match_date);
       const diagnosticCandidates = [...new Set([
-        ...candidates, ...slugCandidatesAnyDate, ...exactCandidatesAnyDate, ...partialCandidatesAnyDate,
+        ...slugCandidatesAnyDate, ...exactCandidatesAnyDate, ...partialCandidatesAnyDate, ...candidates,
       ])].slice(0, 8);
       let reason = "no_provider_result_for_fixture_date";
       if (!league) reason = "missing_league_code";
