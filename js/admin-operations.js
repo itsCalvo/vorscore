@@ -40,14 +40,14 @@
     if((status==='won'||status==='lost')&&(h===null||a===null)){msg('resultEditMsg','A Won/Lost result requires both final scores. Use Void if the match was abandoned.');return;}
     const {error}=await supabaseClient.from('daily_prediction_picks').update({final_home_score:h,final_away_score:a,result_status:status,settled_at:status==='pending'?null:new Date().toISOString()}).eq('id',id);
     if(error){msg('resultEditMsg','Save failed: '+error.message);return;}
-    msg('resultEditMsg','Result saved and archive updated.',true);$('resultEditor').hidden=true;await loadResults();
+    msg('resultEditMsg','Result saved. Admin performance and the public archive now use this same record.',true);$('resultEditor').hidden=true;await Promise.all([loadResults(),loadAnalytics()]);
   }
   async function bulkSettle(){
     const ids=[...state.selected];if(!ids.length){msg('bulkResultMsg','Select at least one pick first.');return;}
     const status=$('bulkResultStatus').value;if((status==='won'||status==='lost')&&ids.some(id=>{const row=state.results.find(r=>r.id===id);return row?.final_home_score===null||row?.final_home_score===undefined||row?.final_away_score===null||row?.final_away_score===undefined;})){msg('bulkResultMsg','Bulk Won/Lost requires final scores on every selected pick. Set scores individually first, or bulk-set Void.');return;}if(!confirm('Set '+ids.length+' selected predictions to '+status.toUpperCase()+'?'))return;
     const {error}=await supabaseClient.from('daily_prediction_picks').update({result_status:status,settled_at:status==='pending'?null:new Date().toISOString()}).in('id',ids);
     if(error){msg('bulkResultMsg','Bulk update failed: '+error.message);return;}
-    msg('bulkResultMsg',ids.length+' picks updated. Add scores individually where applicable.',true);await loadResults();
+    msg('bulkResultMsg',ids.length+' picks updated. Performance figures refreshed.',true);await Promise.all([loadResults(),loadAnalytics()]);
   }
   async function runPublishingCheck(){
     const button=$('publishCheckBtn');
@@ -114,19 +114,42 @@
     }
   }
   async function loadAnalytics(){
-    $('analyticsStatus').textContent='Loading performance ledger…';
-    const {data,error}=await supabaseClient.from('daily_prediction_picks').select('prediction_date,league,market_key,confidence,result_status').limit(5000);
-    if(error){$('analyticsStatus').textContent='Analytics unavailable: '+error.message;return;}
-    const rows=data||[],settled=rows.filter(r=>['won','lost'].includes(r.result_status)),wins=settled.filter(r=>r.result_status==='won').length;
-    $('anaPicks').textContent=rows.length;$('anaSettled').textContent=settled.length;$('anaHitRate').textContent=settled.length?(wins/settled.length*100).toFixed(1)+'%':'—';
-    const marketsMap={};rows.forEach(r=>{const k=r.market_key||'unknown';(marketsMap[k]??={total:0,w:0,l:0,p:0}).total++;if(r.result_status==='won')marketsMap[k].w++;else if(r.result_status==='lost')marketsMap[k].l++;else marketsMap[k].p++;});
+    $('analyticsStatus').textContent='Loading archive-aligned performance ledger…';
+    const now=new Date().toISOString(),rows=[];let from=0;
+    try{
+      for(let page=0;page<30;page++){
+        const {data,error}=await supabaseClient.from('daily_prediction_picks')
+          .select('prediction_date,kickoff_at,league,market_key,confidence,result_status')
+          .not('kickoff_at','is',null).lte('kickoff_at',now)
+          .order('kickoff_at',{ascending:true}).range(from,from+999);
+        if(error)throw error;
+        const batch=data||[];rows.push(...batch);
+        if(batch.length<1000)break;
+        from+=1000;
+      }
+    }catch(error){$('analyticsStatus').textContent='Analytics unavailable: '+error.message;return;}
+    const wins=rows.filter(r=>r.result_status==='won').length;
+    const losses=rows.filter(r=>r.result_status==='lost').length;
+    const voids=rows.filter(r=>r.result_status==='void').length;
+    const pending=rows.length-wins-losses-voids,graded=wins+losses;
+    $('anaPicks').textContent=rows.length.toLocaleString('en-KE');
+    $('anaSettled').textContent=graded.toLocaleString('en-KE');
+    $('anaWins').textContent=wins.toLocaleString('en-KE');
+    $('anaLosses').textContent=losses.toLocaleString('en-KE');
+    $('anaVoids').textContent=voids.toLocaleString('en-KE');
+    $('anaPending').textContent=pending.toLocaleString('en-KE');
+    $('anaHitRate').textContent=graded?(wins/graded*100).toFixed(1)+'%':'—';
+    $('anaHitRateNote').textContent=graded?graded.toLocaleString('en-KE')+' graded · '+wins+'W / '+losses+'L':'No graded picks yet';
+    const marketsMap={};rows.forEach(r=>{const k=r.market_key||'unknown';(marketsMap[k]??={w:0,l:0,p:0}).w+=r.result_status==='won'?1:0;if(r.result_status==='lost')marketsMap[k].l++;else if(!['won','lost'].includes(r.result_status))marketsMap[k].p++;});
     $('marketAnalytics').innerHTML=Object.entries(marketsMap).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l)).map(([k,v])=>{const n=v.w+v.l,rate=n?v.w/n*100:0;return '<div class="ops-bar-row"><div><strong>'+esc(markets.find(m=>m[0]===k)?.[1]||k)+'</strong><small>'+v.w+' wins · '+v.l+' losses · '+v.p+' pending/void</small></div><div class="ops-bar"><i style="width:'+rate+'%"></i></div><b>'+ (n?rate.toFixed(1)+'%':'—')+'</b></div>';}).join('')||'No prediction history yet.';
     const leagueMap={};rows.forEach(r=>{const k=r.league||'Unspecified';(leagueMap[k]??={w:0,l:0}).w+=r.result_status==='won'?1:0;if(r.result_status==='lost')leagueMap[k].l++;});
     $('leagueAnalytics').innerHTML=Object.entries(leagueMap).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l)).slice(0,12).map(([k,v])=>'<div class="ops-list-row"><span>'+esc(k)+'</span><b>'+(v.w+v.l?(v.w/(v.w+v.l)*100).toFixed(1)+'%':'Not enough settled data')+'</b></div>').join('')||'No league data.';
+    const settled=rows.filter(r=>['won','lost'].includes(r.result_status));
     const bins=[['0–49%',0,49],['50–59%',50,59],['60–69%',60,69],['70–79%',70,79],['80–89%',80,89],['90–100%',90,100]];
-    $('confidenceAnalytics').innerHTML=bins.map(([label,min,max])=>{const group=settled.filter(r=>Number(r.confidence)>=min&&Number(r.confidence)<=max),w=group.filter(r=>r.result_status==='won').length;return '<div class="ops-list-row"><span>'+label+' · '+group.length+' settled</span><b>'+(group.length?(w/group.length*100).toFixed(1)+'% hit rate':'—')+'</b></div>';}).join('');
-    $('analyticsStatus').textContent='Calculated from '+rows.length+' saved public prediction rows. Hit rate excludes void and pending picks.';
+    $('confidenceAnalytics').innerHTML=bins.map(([label,min,max])=>{const group=settled.filter(r=>Number(r.confidence)>=min&&Number(r.confidence)<=max),w=group.filter(r=>r.result_status==='won').length;return '<div class="ops-list-row"><span>'+label+' · '+group.length+' settled</span><b>'+(group.length?(w/group.length*100).toFixed(1)+'%':'—')+'</b></div>';}).join('');
+    $('analyticsStatus').textContent='Calculated from '+rows.length.toLocaleString('en-KE')+' past-kickoff picks, matching the public archive. Hit rate = wins ÷ (wins + losses); void and pending excluded.';
   }
+  window.refreshAdminPerformance=loadAnalytics;
   async function loadFixtureIntel(){
     const date=$('intelDate').value||today(),q=($('intelSearch').value||'').toLowerCase();
     $('fixtureIntelRows').innerHTML='<tr><td colspan="6">Loading fixtures…</td></tr>';
