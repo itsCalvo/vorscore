@@ -22,6 +22,7 @@
       $('telegramDeliveryFailed').textContent=String(failed.length);
       $('telegramDeliveryLastSent').textContent=lastSent?dt(lastSent.created_at):'None yet';
       const date=today();
+      const nowEAT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
       const expected=[
         {key:'public:'+date+':bet_of_day',label:'Bet of the Day',time:'09:00',publisher:'Public channel'},
         {key:'public:'+date+':free_picks',label:'Free Picks',time:'09:05',publisher:'Public channel'},
@@ -34,10 +35,11 @@
       $('telegramDeliveryCoverage').innerHTML=expected.map(item=>{
         const attempts=rows.filter(x=>x.correlation_key===item.key);
         const latest=attempts[0];
-        const status=!latest?'No attempt recorded':latest.status==='sent'?'Telegram accepted':latest.status==='failed'?'Failed':'Skipped';
-        const cls=!latest?'ops-muted':latest.status==='sent'?'good':latest.status==='failed'?'bad':'ops-muted';
-        const detail=latest?'Last attempt '+dt(latest.created_at)+' · Attempt '+(latest.attempt_number||1)+(attempts.length>1?' · '+attempts.length+' total attempts':'')+(latest.error_description?' · '+latest.error_description:''):'Expected at '+item.time+' EAT. No delivery attempt has been logged today.';
-        return '<div class="ops-check"><b class="'+cls+'">'+(latest?.status==='sent'?'✓':latest?.status==='failed'?'!':'·')+'</b><div><strong>'+esc(item.label)+'</strong><small>'+esc(item.publisher)+' · Scheduled '+item.time+' EAT · '+esc(detail)+'</small></div><span class="ops-muted">'+status+'</span></div>';
+        const due=nowEAT>=item.time;
+        const status=latest?(latest.status==='sent'?'Telegram accepted':latest.status==='failed'?'Failed':'Skipped'):(due?'Missing attempt':'Not due yet');
+        const cls=latest?(latest.status==='sent'?'good':latest.status==='failed'?'bad':'ops-muted'):(due?'bad':'ops-muted');
+        const detail=latest?'Last attempt '+dt(latest.created_at)+' · Attempt '+(latest.attempt_number||1)+(attempts.length>1?' · '+attempts.length+' total attempts':'')+(latest.error_description?' · '+latest.error_description:''):(due?'Scheduled at '+item.time+' EAT. No delivery attempt has been logged.':'Scheduled for '+item.time+' EAT; this slot is not due yet.');
+        return '<div class="ops-check"><b class="'+cls+'">'+(latest?.status==='sent'?'✓':latest?.status==='failed'||(!latest&&due)?'!':'·')+'</b><div><strong>'+esc(item.label)+'</strong><small>'+esc(item.publisher)+' · Scheduled '+item.time+' EAT · '+esc(detail)+'</small></div><span class="ops-muted">'+status+'</span></div>';
       }).join('');
       $('telegramDeliveryRows').innerHTML=rows.length?rows.map(row=>{
         const ok=row.status==='sent',label=ok?'Accepted':row.status==='failed'?'Failed':'Skipped';
