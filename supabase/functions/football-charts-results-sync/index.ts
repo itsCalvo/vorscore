@@ -265,34 +265,50 @@ Deno.serve(async (req: Request) => {
       const providerRows = league ? (providerRowsByLeague.get(league) || []) : [];
       const failed = failures.some((x: any) => x.league === league);
       const candidates = providerRows.filter((row: any) => matchDate(row) === fixture.match_date);
-      const slugCandidates = candidates.filter((row: any) => (row.slug ?? row.match_slug ?? "") === fixture.slug);
-      const exactCandidates = candidates.filter((row: any) =>
+      const slugCandidatesAnyDate = providerRows.filter((row: any) =>
+        (row.slug ?? row.match_slug ?? "") === fixture.slug
+      );
+      const exactCandidatesAnyDate = providerRows.filter((row: any) =>
         normalize(row.homeTeam ?? row.home_team ?? row.home ?? "") === normalize(fixture.home_team) &&
         normalize(row.awayTeam ?? row.away_team ?? row.away ?? "") === normalize(fixture.away_team)
       );
-      const partialCandidates = candidates.filter((row: any) => {
+      const partialCandidatesAnyDate = providerRows.filter((row: any) => {
         const home = normalize(row.homeTeam ?? row.home_team ?? row.home ?? "");
         const away = normalize(row.awayTeam ?? row.away_team ?? row.away ?? "");
         const localHome = normalize(fixture.home_team), localAway = normalize(fixture.away_team);
         return home && away && (home.includes(localHome) || localHome.includes(home)) &&
           (away.includes(localAway) || localAway.includes(away));
       });
+      const slugCandidates = slugCandidatesAnyDate.filter((row: any) => matchDate(row) === fixture.match_date);
+      const exactCandidates = exactCandidatesAnyDate.filter((row: any) => matchDate(row) === fixture.match_date);
+      const diagnosticCandidates = [...new Set([
+        ...candidates, ...slugCandidatesAnyDate, ...exactCandidatesAnyDate, ...partialCandidatesAnyDate,
+      ])].slice(0, 8);
       let reason = "no_provider_result_for_fixture_date";
       if (!league) reason = "missing_league_code";
       else if (failed) reason = "provider_request_failed";
-      else if (slugCandidates.length > 1 || exactCandidates.length > 1) reason = "ambiguous_exact_match";
+      else if (slugCandidatesAnyDate.length > 1 || exactCandidatesAnyDate.length > 1) reason = "ambiguous_exact_match";
+      else if (slugCandidatesAnyDate.length === 1 && matchDate(slugCandidatesAnyDate[0]) !== fixture.match_date) reason = "exact_slug_date_mismatch";
+      else if (exactCandidatesAnyDate.length === 1 && matchDate(exactCandidatesAnyDate[0]) !== fixture.match_date) reason = "exact_teams_date_mismatch";
       else if (slugCandidates.length === 1 && !goals(slugCandidates[0])) reason = "exact_slug_missing_score";
       else if (exactCandidates.length === 1 && !goals(exactCandidates[0])) reason = "exact_team_match_missing_score";
       else if (exactCandidates.length === 1 || slugCandidates.length === 1) reason = "exact_match_not_saved";
-      else if (partialCandidates.length) reason = "possible_team_name_variant";
+      else if (partialCandidatesAnyDate.length) reason = "possible_team_name_variant";
       return {
         fixture_slug: fixture.slug, league_code: league, match_date: fixture.match_date,
         home_team: fixture.home_team, away_team: fixture.away_team, reason,
-        provider_candidates: candidates.slice(0, 8).map((row: any) => ({
-          date: matchDate(row), home: row.homeTeam ?? row.home_team ?? row.home ?? null,
+        provider_result_count: providerRows.length,
+        same_date_result_count: candidates.length,
+        exact_slug_count: slugCandidatesAnyDate.length,
+        exact_teams_count: exactCandidatesAnyDate.length,
+        partial_team_count: partialCandidatesAnyDate.length,
+        provider_candidates: diagnosticCandidates.map((row: any) => ({
+          date: matchDate(row), same_date: matchDate(row) === fixture.match_date,
+          home: row.homeTeam ?? row.home_team ?? row.home ?? null,
           away: row.awayTeam ?? row.away_team ?? row.away ?? null,
           slug: row.slug ?? row.match_slug ?? null, score: goals(row),
-          exact_teams: exactCandidates.includes(row), exact_slug: slugCandidates.includes(row),
+          exact_teams: exactCandidatesAnyDate.includes(row),
+          exact_slug: slugCandidatesAnyDate.includes(row),
         })),
         checked_at: now.toISOString(),
       };
