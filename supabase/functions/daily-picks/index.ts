@@ -301,16 +301,22 @@ Deno.serve(async (req: Request) => {
       final_home_score: r.final_home_score ?? null,
       final_away_score: r.final_away_score ?? null,
     }));
+    const selected = saved.filter((p: any) => {
+      const computedAge = ageHours(p.model_computed_at, now);
+      const throughAge = ageDays(p.model_data_through, today);
+      return computedAge !== null && computedAge <= MAX_MODEL_AGE_HOURS
+        && throughAge !== null && throughAge >= 0 && throughAge <= MAX_DATA_AGE_DAYS;
+    });
     const groups = MARKET_ORDER.map((id) => ({
       id,
       label: id === "straight-wins" ? "Straight wins · 1X2"
         : id === "btts" ? "Both teams to score"
         : id.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace("2 5", "2.5").replace("1 5", "1.5").replace("3 5", "3.5"),
-      picks: saved.filter((p: any) => p.category === id),
+      picks: selected.filter((p: any) => p.category === id),
     })).filter((g) => g.picks.length > 0);
-    const selected = saved;
-    const modelAges = saved.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
-    const dataThroughDates = saved.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
+    const modelAges = selected.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
+    const dataThroughDates = selected.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
+    const filteredStaleSnapshotPicks = saved.length - selected.length;
 
     return json({
       ok: true,
@@ -340,15 +346,21 @@ Deno.serve(async (req: Request) => {
         model_ready: ready,
         eligible_market_candidates: candidates.length,
         selected: selected.length,
+        stored_snapshot_picks: saved.length,
+        filtered_stale_snapshot_picks: filteredStaleSnapshotPicks,
         markets_published: groups.length,
         rejected_stale_models: staleRejected,
         rejected_quality_or_missing_data: gateRejected,
       },
       message: feedStale && selected.length === 0
         ? "No picks shown: the Football-Charts feed is stale. No predictions are fabricated."
-        : selected.length === 0
-          ? "No valid model-backed selections are available for today's board."
-          : "Top five available selections per market, ranked by model probability. No minimum confidence cutoff and no forced quota.",
+        : selected.length === 0 && saved.length > 0
+          ? "No picks shown: the saved snapshot is outside the model freshness limits."
+          : selected.length === 0
+            ? "No valid model-backed selections are available for today's board."
+            : filteredStaleSnapshotPicks > 0
+              ? "Only selections within the model freshness limits are shown; older snapshot entries are withheld."
+              : "Top five available selections per market, ranked by model probability. No minimum confidence cutoff and no forced quota.",
       groups,
       picks: selected,
       snapshot_mode: canPublishSnapshot ? "scheduled_publish" : "public_read_only",
