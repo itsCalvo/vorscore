@@ -7,6 +7,32 @@
   const markets=[['straight-wins','Straight Wins'],['over-1.5','Over 1.5'],['under-1.5','Under 1.5'],['btts','BTTS'],['over-2.5','Over 2.5'],['under-2.5','Under 2.5'],['over-3.5','Over 3.5'],['under-3.5','Under 3.5']];
   const msg=(id,text,ok=false)=>{if($(id)){$(id).textContent=text;$(id).className='status-msg '+(ok?'ok':'err');}};
   const dt=v=>v?new Date(v).toLocaleString('en-KE',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'}):'Kickoff TBC';
+  async function fetchDailyPicksStatus(){
+    const response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{
+      method:'POST',
+      headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+      body:'{}'
+    });
+    let data={};try{data=await response.json();}catch(_){}
+    if(!response.ok||!data.ok)throw new Error(data.error||'Daily picks status unavailable.');
+    return data;
+  }
+  async function loadModelFreshnessMonitor(){
+    ['modelFreshSelected','modelFreshStored','modelFreshFiltered','modelFreshFeedAge','modelFreshModelAge','modelFreshDataThrough'].forEach(id=>{if($(id))$(id).textContent='…';});
+    try{
+      const data=await fetchDailyPicksStatus(),stats=data.stats||{},feed=data.feed||{},model=data.model_freshness||{};
+      $('modelFreshSelected').textContent=String(stats.selected??0);
+      $('modelFreshStored').textContent=String(stats.stored_snapshot_picks??0);
+      $('modelFreshFiltered').textContent=String(stats.filtered_stale_snapshot_picks??0);
+      $('modelFreshFeedAge').textContent=feed.age_hours==null?'Unknown':Number(feed.age_hours).toFixed(1)+'h'+(feed.stale?' · stale':'');
+      $('modelFreshModelAge').textContent=model.oldest_model_age_hours==null?'—':Number(model.oldest_model_age_hours).toFixed(1)+'h / '+model.max_model_age_hours+'h';
+      $('modelFreshDataThrough').textContent=model.oldest_data_through&&model.newest_data_through?model.oldest_data_through+' – '+model.newest_data_through:'No eligible data';
+      $('modelFreshStatus').textContent=(data.message||'Freshness status loaded.')+' Feed limit '+(feed.max_age_hours??36)+'h; model limit '+(model.max_model_age_hours??72)+'h; data limit '+(model.max_data_age_days??4)+' days. Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT.';
+    }catch(error){
+      ['modelFreshSelected','modelFreshStored','modelFreshFiltered','modelFreshFeedAge','modelFreshModelAge','modelFreshDataThrough'].forEach(id=>{if($(id))$(id).textContent='—';});
+      $('modelFreshStatus').textContent='Model freshness monitor unavailable: '+(error.message||error);
+    }
+  }
   const statusLabel=s=>({won:'Won',lost:'Lost',void:'Void'}[s]||'Pending');
   async function loadResults(){
     const from=$('opsFrom')?.value||'2000-01-01',to=$('opsTo')?.value||today();
@@ -297,20 +323,26 @@
   async function runOpsAlerts(){
     const checks=[];
     const date=today();
-    const [picks,fixtures,acc]=await Promise.all([
-      supabaseClient.from('daily_prediction_picks').select('id,home_team,away_team,selection,label,confidence,kickoff_at').eq('prediction_date',date),
-      supabaseClient.from('fixtures').select('fixture_id,kickoff,home_team,away_team').eq('fixture_date',date),
+    const [fixtures,acc]=await Promise.all([
+      supabaseClient.from('football_charts_matches').select('slug,kickoff_at,home_team,away_team').eq('match_date',date),
       supabaseClient.from('daily_accumulators').select('id,product_key,selections,publication_status').eq('prediction_date',date)
     ]);
-    if(picks.error||fixtures.error||acc.error){$('opsAlerts').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Operational checks failed</strong><small>'+esc((picks.error||fixtures.error||acc.error).message)+'</small></div></div>';return;}
-    const ps=picks.data||[],fs=fixtures.data||[],as=acc.data||[];
-    checks.push(['Public prediction board',ps.length>0,ps.length+' picks saved for today.']);
-    checks.push(['All picks have required fields',ps.every(p=>p.home_team&&p.away_team&&p.selection&&p.label), 'Check teams, selections and labels.']);
-    checks.push(['All picks have kickoff times',ps.every(p=>p.kickoff_at),'Missing kickoff times need review.']);
-    checks.push(['Fixture cache available',fs.length>0,fs.length+' cached fixtures for today.']);
-    checks.push(['Free accumulator published',as.some(a=>['high_five','super_10'].includes(a.product_key)&&a.publication_status==='published'), 'Odds Five / Odds Ten publication check.']);
+    let board=null,boardError=null;
+    try{board=await fetchDailyPicksStatus();}catch(error){boardError=error;}
+    if(fixtures.error||acc.error||boardError){
+      $('opsAlerts').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Operational checks failed</strong><small>'+esc((fixtures.error||acc.error||boardError).message)+'</small></div></div>';
+      return;
+    }
+    const ps=board.picks||[],fs=fixtures.data||[],as=acc.data||[],stats=board.stats||{};
+    checks.push(['Public prediction board',ps.length>0,ps.length+' fresh picks shown; '+Number(stats.stored_snapshot_picks||0)+' stored; '+Number(stats.filtered_stale_snapshot_picks||0)+' withheld.']);
+    checks.push(['Football Charts feed fresh',!board.feed?.stale,(board.feed?.age_hours==null?'Unknown':board.feed.age_hours+'h')+' old; maximum '+(board.feed?.max_age_hours||36)+'h.']);
+    checks.push(['Model data within freshness limits',ps.length>0,Number(stats.selected||0)+' picks pass the model and underlying-data gates.']);
+    checks.push(['Displayed picks have required fields',ps.every(p=>p.home_team&&p.away_team&&p.selection&&p.label),'Check teams, selections and labels.']);
+    checks.push(['Displayed picks have kickoff times',ps.every(p=>p.kickoff_at),'Missing kickoff times need review.']);
+    checks.push(['Football Charts fixture cache available',fs.length>0,fs.length+' cached fixtures for today.']);
+    checks.push(['Free accumulator published',as.some(a=>['high_five','super_10'].includes(a.product_key)&&a.publication_status==='published'),'Odds Five / Odds Ten publication check.']);
     $('opsAlerts').innerHTML=checks.map(c=>'<div class="ops-check"><b class="'+(c[1]?'good':'bad')+'">'+(c[1]?'✓':'!')+'</b><div><strong>'+esc(c[0])+'</strong><small>'+esc(c[2])+'</small></div><span class="ops-muted">'+(c[1]?'OK':'ACTION')+'</span></div>').join('');
-    $('opsAlertStatus').textContent='Checks run at '+new Date().toLocaleTimeString('en-KE',{timeZone:TZ})+' EAT. This runs when you request it; no background scheduler or push channel is configured.';
+    $('opsAlertStatus').textContent='Checks run at '+new Date().toLocaleTimeString('en-KE',{timeZone:TZ})+' EAT. These checks are on-demand; cron schedules separately handle publishing and settlement. Telegram delivery must be confirmed from the publisher response, not cron status alone.';
   }
   function bind(){
     $('opsFrom').value='2020-01-01';$('opsTo').value=today();$('intelDate').value=today();
@@ -324,7 +356,7 @@
     $('auditRefresh').addEventListener('click',loadAudit);
     $('siteContentLoad').addEventListener('click',loadSiteContent);$('siteContentSave').addEventListener('click',saveSiteContent);
     $('announcementSave').addEventListener('click',saveAnnouncement);
-    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);$('resultsMonitorRefresh').addEventListener('click',loadSettlementMonitor);
+    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);$('resultsMonitorRefresh').addEventListener('click',loadSettlementMonitor);$('modelFreshnessRefresh').addEventListener('click',loadModelFreshnessMonitor);
   }
-  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts(),loadSettlementMonitor()]);};
+  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts(),loadSettlementMonitor(),loadModelFreshnessMonitor()]);};
 })();
