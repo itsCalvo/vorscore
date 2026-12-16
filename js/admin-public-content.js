@@ -459,3 +459,11 @@
   document.addEventListener('DOMContentLoaded',()=>{});
   window.loadPublicContentAdmin=async()=>{resetPickForm();resetAccumulatorForm();$('publicPicksDate').value=today();await Promise.all([loadPublicPicks(),loadAccumulators()]);};
 })();
+
+// Load the Autoblog Studio alongside the existing blog admin workspace.
+(() => {
+  const script = document.createElement("script");
+  script.src = "js/autoblog-admin.js?v=1";
+  script.defer = true;
+  document.body.appendChild(script);
+})();
