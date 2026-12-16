@@ -199,23 +199,67 @@
     const {error}=await supabaseClient.from('site_content').upsert({content_key:'announcement',content,is_published:content.enabled,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'content_key'});
     msg('announcementMsg',error?'Save failed: '+error.message:'Announcement saved. It will display across public pages when enabled.',!error);
   }
+  function diagnosticLabel(reason){
+    const labels={
+      missing_league_code:'Missing provider league code',
+      provider_request_failed:'Provider request failed',
+      ambiguous_exact_match:'Multiple exact candidates — manual review',
+      exact_slug_missing_score:'Exact fixture found, score missing',
+      exact_team_match_missing_score:'Exact teams found, score missing',
+      exact_match_not_saved:'Exact provider match needs review',
+      possible_team_name_variant:'Possible team-name variant — not auto-matched',
+      no_provider_result_for_fixture_date:'No provider result for this fixture date'
+    };
+    return labels[reason]||'Awaiting verified result';
+  }
+  async function saveManualFixtureScore(button){
+    const slug=button.dataset.slug;
+    const homeEl=document.querySelector('[data-home-score="'+CSS.escape(slug)+'"]');
+    const awayEl=document.querySelector('[data-away-score="'+CSS.escape(slug)+'"]');
+    const home=homeEl?.value===''?null:Number(homeEl?.value);
+    const away=awayEl?.value===''?null:Number(awayEl?.value);
+    if(home===null||away===null||!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0){
+      $('settleManualMsg').textContent='Enter both final scores as non-negative whole numbers.';
+      return;
+    }
+    if(!confirm('Verify final score '+home+'–'+away+' for '+button.dataset.fixture+'? This will allow the scheduled settlement job to grade linked picks and accumulators.'))return;
+    button.disabled=true;button.textContent='Saving…';
+    const verifiedAt=new Date().toISOString();
+    const {error}=await supabaseClient.from('football_charts_matches').update({
+      status:'finished',result_status:'finished',home_score:home,away_score:away,
+      result_fetched_at:verifiedAt,updated_at:verifiedAt,
+      result_payload:{source:'admin_manual_verification',verified_at:verifiedAt,verified_by:'authenticated_admin'}
+    }).eq('slug',slug);
+    if(error){
+      $('settleManualMsg').textContent='Score save failed: '+error.message;
+      button.disabled=false;button.textContent='Verify score';return;
+    }
+    $('settleManualMsg').textContent='Verified score saved. Linked picks and accumulators will be processed by the next scheduled settlement run (every 20 minutes).';
+    await loadSettlementMonitor();
+  }
   async function loadSettlementMonitor(){
     const ids=['settleOverduePicks','settleOverdueFixtures','settleScoredFixtures','settleMissingFixtures'];
     ids.forEach(id=>{if($(id))$(id).textContent='…';});
-    $('settleMonitorRows').innerHTML='<div class="ops-muted">Checking overdue picks against saved Football Charts results…</div>';
+    $('settleMonitorRows').innerHTML='<div class="ops-muted">Checking overdue picks, fixture diagnostics and verified scores…</div>';
+    if($('settleManualMsg'))$('settleManualMsg').textContent='';
     try{
       const now=new Date().toISOString();
-      const {data:picks,error:picksError}=await supabaseClient.from('daily_prediction_picks').select('id,fixture_slug,kickoff_at,home_team,away_team,result_status').eq('result_status','pending').lt('kickoff_at',now).limit(2000);
+      const {data:picks,error:picksError}=await supabaseClient.from('daily_prediction_picks')
+        .select('id,fixture_slug,kickoff_at,home_team,away_team,result_status')
+        .eq('result_status','pending').lt('kickoff_at',now).limit(2000);
       if(picksError)throw picksError;
-      const overdue=picks||[];
-      const slugs=[...new Set(overdue.map(p=>p.fixture_slug).filter(Boolean))];
-      let fixtures=[];
+      const overdue=picks||[],slugs=[...new Set(overdue.map(p=>p.fixture_slug).filter(Boolean))];
+      let fixtures=[],diagnostics=[];
       if(slugs.length){
-        const {data,error}=await supabaseClient.from('football_charts_matches').select('slug,league_code,match_date,home_team,away_team,status,result_status,home_score,away_score,result_fetched_at').in('slug',slugs).limit(2000);
-        if(error)throw error;
-        fixtures=data||[];
+        const [fixtureResult,diagnosticResult]=await Promise.all([
+          supabaseClient.from('football_charts_matches').select('slug,league_code,match_date,home_team,away_team,status,result_status,home_score,away_score,result_fetched_at').in('slug',slugs).limit(2000),
+          supabaseClient.from('football_charts_result_diagnostics').select('fixture_slug,reason,provider_candidates,checked_at').in('fixture_slug',slugs).limit(2000)
+        ]);
+        if(fixtureResult.error)throw fixtureResult.error;
+        if(diagnosticResult.error)throw diagnosticResult.error;
+        fixtures=fixtureResult.data||[];diagnostics=diagnosticResult.data||[];
       }
-      const bySlug=new Map(fixtures.map(f=>[f.slug,f]));
+      const bySlug=new Map(fixtures.map(f=>[f.slug,f])),diagBySlug=new Map(diagnostics.map(d=>[d.fixture_slug,d]));
       const scored=fixtures.filter(f=>f.result_status==='finished'&&Number.isInteger(f.home_score)&&Number.isInteger(f.away_score));
       const missing=overdue.filter(p=>!p.fixture_slug||!bySlug.has(p.fixture_slug)).length;
       const waiting=fixtures.filter(f=>f.result_status!=='finished'||f.home_score===null||f.away_score===null);
@@ -231,7 +275,15 @@
         ['Fixture links',missing===0?'Every overdue pick links to a Football Charts fixture.':missing+' overdue picks have no matching cached fixture.',missing===0]
       ];
       $('settleMonitorRows').innerHTML=lines.map(x=>'<div class="ops-check"><b class="'+(x[2]?'good':'bad')+'">'+(x[2]?'✓':'!')+'</b><div><strong>'+esc(x[0])+'</strong><small>'+esc(x[1])+'</small></div><span class="ops-muted">'+(x[2]?'OK':'ACTION')+'</span></div>').join('');
-      $('settleMonitorStatus').textContent='Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT · oldest overdue kickoff: '+(oldest?dt(oldest):'none')+' · latest saved result: '+(latest?dt(latest):'none')+'. Database state only; it does not prove a cron invocation succeeded.';
+      const cards=waiting.map(f=>{
+        const diag=diagBySlug.get(f.slug),linked=overdue.filter(p=>p.fixture_slug===f.slug).length;
+        const candidates=Array.isArray(diag?.provider_candidates)?diag.provider_candidates:[];
+        const candidateText=candidates.length?candidates.map(x=>(x.home||'?')+' vs '+(x.away||'?')+' · '+(x.score?x.score.join('–'):'no score')+(x.exact_teams?' · exact teams':'')+(x.exact_slug?' · exact slug':'')).join(' | '):'No same-date provider candidates were recorded.';
+        return '<div class="settle-fixture-card"><div class="settle-fixture-head"><div><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><small>'+esc(f.match_date||'Date unavailable')+' · '+esc(f.league_code||'No league code')+' · '+linked+' pending picks</small></div><span class="match-status">'+esc(diagnosticLabel(diag?.reason))+'</span></div><div class="blog-help">'+esc(candidateText)+'<br>Checked: '+(diag?.checked_at?esc(dt(diag.checked_at)):'No diagnostic run recorded yet')+'</div><div class="settle-score-entry"><label>Home <input type="number" min="0" step="1" inputmode="numeric" data-home-score="'+esc(f.slug)+'" placeholder="0"></label><label>Away <input type="number" min="0" step="1" inputmode="numeric" data-away-score="'+esc(f.slug)+'" placeholder="0"></label><button type="button" class="today-btn" data-manual-score data-slug="'+esc(f.slug)+'" data-fixture="'+esc(f.home_team+' vs '+f.away_team)+'">Verify score</button></div></div>';
+      }).join('');
+      $('settleFixtureDiagnostics').innerHTML=cards||'<div class="ops-muted">No overdue fixtures currently need manual score verification.</div>';
+      $('settleFixtureDiagnostics').querySelectorAll('[data-manual-score]').forEach(button=>button.addEventListener('click',()=>saveManualFixtureScore(button)));
+      $('settleMonitorStatus').textContent='Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT · oldest overdue kickoff: '+(oldest?dt(oldest):'none')+' · latest saved result: '+(latest?dt(latest):'none')+'. Partial team-name matches are shown as clues only and never used to settle automatically.';
     }catch(error){
       ids.forEach(id=>{if($(id))$(id).textContent='—';});
       $('settleMonitorRows').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Settlement monitor unavailable</strong><small>'+esc(error.message||error)+'</small></div></div>';
