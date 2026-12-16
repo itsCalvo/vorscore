@@ -696,7 +696,11 @@
       <div><label>URL slug</label><input id="b_slug" type="text" placeholder="how-to-read-football-odds"></div>
       <div><label>Category</label><select id="b_category"><option value="explainer">Explainer</option><option value="analysis">Match analysis</option><option value="strategy">Strategy</option></select></div>
       <div><label>Reading time (minutes)</label><input id="b_reading" type="number" min="1" max="60" value="5"></div>
-      <div><label>Status</label><select id="b_status"><option value="draft">Draft</option><option value="published">Published</option></select></div>
+      <div><label>Status</label><select id="b_status"><option value="draft">Draft · private</option><option value="scheduled">Scheduled</option><option value="published">Published now</option></select></div>
+      <div><label>Schedule publish time (Nairobi)</label><input id="b_scheduled_at" type="datetime-local"></div>
+      <div><label>Cover image URL (optional)</label><input id="b_cover_image_url" type="url" placeholder="https://…"></div>
+      <div><label>SEO title (max 60 chars)</label><input id="b_seo_title" maxlength="60" placeholder="Search title"></div>
+      <div class="span2"><label>SEO description (max 160 chars)</label><input id="b_seo_description" maxlength="160" placeholder="Search description"></div>
       <div><label>Card label</label><input id="b_cover_label" type="text" placeholder="1X2" maxlength="12"></div>
       <div><label>Card colour</label><select id="b_cover_tone"><option value="navy">Navy</option><option value="teal">Teal</option><option value="gold">Gold</option></select></div>
       <div class="span3"><label>Excerpt <span style="color:var(--text-faint)">(used on cards and search previews)</span></label><textarea id="b_excerpt" rows="2" placeholder="A short, useful summary that makes someone want to read the full guide."></textarea></div>
@@ -1365,6 +1369,10 @@
     document.getElementById('b_cover_tone').value = post.cover_tone || 'navy';
     document.getElementById('b_reading').value = post.reading_minutes || 5;
     document.getElementById('b_status').value = post.status || 'draft';
+    document.getElementById('b_scheduled_at').value = post.scheduled_at ? new Date(new Date(post.scheduled_at).getTime()+3*60*60*1000).toISOString().slice(0,16) : '';
+    document.getElementById('b_cover_image_url').value = post.cover_image_url || '';
+    document.getElementById('b_seo_title').value = post.seo_title || '';
+    document.getElementById('b_seo_description').value = post.seo_description || '';
   }
 
   async function getUniqueBlogSlug(baseSlug, excludeId = null){
@@ -1385,6 +1393,14 @@
       statusEl.className = 'status-msg err';
       return;
     }
+    const editorialIssues = [];
+    const words = payload.content.split(/\\s+/).filter(Boolean).length;
+    if(words < 250) editorialIssues.push('Article is under 250 words.');
+    if(payload.excerpt.length < 35 || payload.excerpt.length > 220) editorialIssues.push('Excerpt should be 35–220 characters.');
+    if(!/^https:\\/\\//i.test(payload.cover_image_url || '') && payload.cover_image_url) editorialIssues.push('Cover image must use an HTTPS URL.');
+    if(payload.status === 'scheduled' && (!payload.scheduled_at || Date.parse(payload.scheduled_at) <= Date.now())) editorialIssues.push('Choose a future schedule time.');
+    if(editorialIssues.length && !confirm('Editorial checks found issues:\\n• '+editorialIssues.join('\\n• ')+'\\n\\nSave anyway as a draft?')) return;
+    if(editorialIssues.length) { payload.status='draft'; payload.scheduled_at=null; document.getElementById('b_status').value='draft'; }
     const requestedSlug = payload.slug;
     const slugResult = await getUniqueBlogSlug(payload.slug, editingBlogId);
     if(slugResult.error){
