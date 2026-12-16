@@ -297,19 +297,21 @@ Deno.serve(async (req: Request) => {
       return {
         fixture_slug: fixture.slug, league_code: league, match_date: fixture.match_date,
         home_team: fixture.home_team, away_team: fixture.away_team, reason,
-        provider_result_count: providerRows.length,
-        same_date_result_count: candidates.length,
-        exact_slug_count: slugCandidatesAnyDate.length,
-        exact_teams_count: exactCandidatesAnyDate.length,
-        partial_team_count: partialCandidatesAnyDate.length,
-        provider_candidates: diagnosticCandidates.map((row: any) => ({
+        provider_candidates: [{
+          diagnostic_summary: true,
+          provider_result_count: providerRows.length,
+          same_date_result_count: candidates.length,
+          exact_slug_count: slugCandidatesAnyDate.length,
+          exact_teams_count: exactCandidatesAnyDate.length,
+          partial_team_count: partialCandidatesAnyDate.length,
+        }, ...diagnosticCandidates.map((row: any) => ({
           date: matchDate(row), same_date: matchDate(row) === fixture.match_date,
           home: row.homeTeam ?? row.home_team ?? row.home ?? null,
           away: row.awayTeam ?? row.away_team ?? row.away ?? null,
           slug: row.slug ?? row.match_slug ?? null, score: goals(row),
           exact_teams: exactCandidatesAnyDate.includes(row),
           exact_slug: slugCandidatesAnyDate.includes(row),
-        })),
+        }))],
         checked_at: now.toISOString(),
       };
     });
