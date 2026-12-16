@@ -726,7 +726,7 @@
 
 <script src="config.js"></script>
 <script src="js/admin-predictions.js?v=4"></script>
-<script src="js/admin-public-content.js?v=9"></script>
+<script src="js/admin-public-content.js?v=10"></script>
 <script src="js/admin-vip-tips.js?v=5"></script>
 <script src="js/admin-operations.js?v=9"></script>
 <script>
@@ -842,18 +842,27 @@
   }
 
   async function checkSession(){
+    const errorEl = document.getElementById('loginError');
     if(!supabaseClient){
-      document.getElementById('loginError').textContent = 'Connect Supabase in config.js first.';
+      errorEl.textContent = 'Supabase did not initialise. Reload the page; if this persists, check config.js and the Supabase CDN connection.';
       return;
     }
-    const { data:{ session } } = await supabaseClient.auth.getSession();
-    if(session){
-      const { data, error } = await supabaseClient.auth.refreshSession();
-      if(error || !data.session){
-        await supabaseClient.auth.signOut();
-        return;
+    try {
+      const { data:{ session }, error: sessionError } = await supabaseClient.auth.getSession();
+      if(sessionError) throw sessionError;
+      if(session){
+        const { data, error } = await supabaseClient.auth.refreshSession();
+        if(error || !data.session){
+          await supabaseClient.auth.signOut();
+          errorEl.textContent = 'Your saved session expired. Sign in again.';
+          return;
+        }
+        await requireAdmin();
       }
-      await requireAdmin();
+    } catch(error) {
+      errorEl.textContent = 'Session check failed: ' + (error?.message || 'Unknown authentication error');
+      document.getElementById('loginBox').style.display='block';
+      document.getElementById('dash').style.display='none';
     }
   }
 
@@ -897,21 +906,26 @@
     const email = document.getElementById('loginEmail').value.trim();
     const password = document.getElementById('loginPassword').value;
     const errorEl = document.getElementById('loginError');
+    const button = document.getElementById('loginBtn');
     errorEl.textContent = '';
-    if(!email || !password){
-      errorEl.textContent = 'Enter your email and password.';
-      return;
+    if(!email || !password){ errorEl.textContent = 'Enter your email and password.'; return; }
+    if(!supabaseClient){ errorEl.textContent = 'Supabase did not initialise. Check config.js and the Supabase CDN connection.'; return; }
+    button.disabled = true;
+    button.textContent = 'Signing in…';
+    try {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if(error) throw error;
+      if(!data?.session) throw new Error('Authentication returned no active session. Try again.');
+      const authorised = await requireAdmin();
+      if(!authorised) errorEl.textContent = errorEl.textContent || 'Signed in, but this account is not authorised for the admin dashboard.';
+    } catch(error) {
+      errorEl.textContent = error?.message || 'Sign-in failed. Check your connection and try again.';
+      document.getElementById('dash').style.display='none';
+      document.getElementById('loginBox').style.display='block';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Sign in';
     }
-    if(!supabaseClient){
-      errorEl.textContent = 'Connect Supabase in config.js first.';
-      return;
-    }
-    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if(error){
-      errorEl.textContent = error.message + ' (' + (error.status || 'auth error') + ')';
-      return;
-    }
-    await requireAdmin();
   };
 
   document.getElementById('logoutBtn').onclick = async () => {
