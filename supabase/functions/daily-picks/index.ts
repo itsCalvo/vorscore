@@ -4,9 +4,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const TZ = "Africa/Nairobi";
 const MAX_PICKS_PER_MARKET = 5;
 const MARKET_ORDER = ["straight-wins", "btts", "over-2.5", "under-2.5", "over-1.5", "under-1.5", "over-3.5", "under-3.5"];
-const MAX_FEED_AGE_HOURS = 168;
-const MAX_MODEL_AGE_HOURS = 168;
-const MAX_DATA_AGE_DAYS = 7;
+const MAX_FEED_AGE_HOURS = 36;
+const MAX_MODEL_AGE_HOURS = 72;
+const MAX_DATA_AGE_DAYS = 4;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -309,6 +309,8 @@ Deno.serve(async (req: Request) => {
       picks: saved.filter((p: any) => p.category === id),
     })).filter((g) => g.picks.length > 0);
     const selected = saved;
+    const modelAges = saved.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
+    const dataThroughDates = saved.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
 
     return json({
       ok: true,
@@ -324,6 +326,14 @@ Deno.serve(async (req: Request) => {
         age_hours: feedAge === null ? null : Number(feedAge.toFixed(1)),
         stale: feedStale,
         max_age_hours: MAX_FEED_AGE_HOURS,
+      },
+      model_freshness: {
+        oldest_model_age_hours: modelAges.length ? Number(Math.max(...modelAges).toFixed(1)) : null,
+        newest_model_age_hours: modelAges.length ? Number(Math.min(...modelAges).toFixed(1)) : null,
+        oldest_data_through: dataThroughDates[0] || null,
+        newest_data_through: dataThroughDates[dataThroughDates.length - 1] || null,
+        max_model_age_hours: MAX_MODEL_AGE_HOURS,
+        max_data_age_days: MAX_DATA_AGE_DAYS,
       },
       stats: {
         fixtures_today: rows.length,
