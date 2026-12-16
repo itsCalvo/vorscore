@@ -463,7 +463,7 @@
 // Load the Autoblog Studio alongside the existing blog admin workspace.
 (() => {
   const script = document.createElement("script");
-  script.src = "js/autoblog-admin.js?v=9";
+  script.src = "js/autoblog-admin.js?v=10";
   script.defer = true;
   document.body.appendChild(script);
 })();
