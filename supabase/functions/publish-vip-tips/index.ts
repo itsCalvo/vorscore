@@ -213,7 +213,10 @@ Deno.serve(async(req:Request)=>{
    const saved=await savePublished(db,date,"vip_doubles","VIP Double",doublePicks,rule);
    const post=await postOnce(db,date,"vip_doubles","scheduled_tips",tipMessage("vip_doubles",date,saved.picks,String(existingDouble.data?.notes||"").includes("[ADMIN-EDITED]")?"AD":"MD"),saved.id,{picks:saved.picks,rule});
    results.push({product:"vip_doubles",selections:saved.picks.length,record:saved.status,telegram:post});
-  }else results.push({product:"vip_doubles",status:"not_enough_eligible_home_wins",eligible_home_wins:matches.filter((m:any)=>m.is_home_top).length});
+   }else {
+    await recordTelegramAttempt(db,{publisher:"publish-vip-tips",slot:"vip_doubles_scheduled_tips",chat_id:VIP_CHANNEL_ID,destination_label:"VIP channel",status:"skipped",error_description:"Not enough eligible HOME selections to build the VIP Double.",message:"",correlation_key:"vip:"+date+":vip_doubles:scheduled_tips"});
+    results.push({product:"vip_doubles",status:"not_enough_eligible_home_wins",eligible_home_wins:matches.filter((m:any)=>m.is_home_top).length});
+   }
   const existingRollover=await db.from("daily_accumulators").select("id,publication_status,selections,notes").eq("prediction_date",date).eq("product_key","vip_rollover").maybeSingle();
   if(existingRollover.error)throw existingRollover.error;
   const keepRollover=existingRollover.data&&Array.isArray(existingRollover.data.selections)&&existingRollover.data.selections.length>=1&&existingRollover.data.selections.length<=3&&
