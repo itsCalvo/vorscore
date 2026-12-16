@@ -35,21 +35,26 @@ function renderPicks(){
  }).join("");
 }
 async function loadDate(date){
- state.date=date;$("#archiveDate").value=date;$("#archiveDateHeading").textContent=pretty(date);$("#archiveLoadStatus").textContent="Loading…";$("#archivePicks").innerHTML='<div class="empty-state">Loading published picks…</div>';
+ state.date=date;$("#archiveDate").value=date;syncDateControls();$("#archiveDateHeading").textContent=pretty(date);$("#archiveLoadStatus").textContent="Loading…";$("#archivePicks").innerHTML='<div class="empty-state">Loading published picks…</div>';
  try{
   const {data,error}=await supabaseClient.from("daily_prediction_picks").select(FIELDS).eq("prediction_date",date).lte("kickoff_at",new Date().toISOString()).order("kickoff_at",{ascending:true}).limit(1000);
   if(error)throw error;
   state.rows=data||[];
   const settled=state.rows.filter(x=>["won","lost","void"].includes(String(x.result_status).toLowerCase())).length;
   $("#dayPickCount").textContent=state.rows.length;$("#daySettledCount").textContent=settled;
-  $("#archiveLoadStatus").textContent="Loaded · "+state.rows.length+" published picks";
+  $("#archiveLoadStatus").textContent=state.rows.length+" picks · "+settled+" settled";
   renderTabs();renderPicks();
  }catch(e){$("#archiveLoadStatus").textContent="Could not load";$("#archivePicks").innerHTML='<div class="archive-empty"><strong>Results unavailable.</strong><span>'+esc(e.message||e)+'</span></div>';}
 }
+function syncDateControls(){
+ $("#archivePrev").disabled=!state.oldest||state.date<=state.oldest;
+ $("#archiveNext").disabled=state.date>=today();
+ $("#archiveDate").max=today();
+}
 function bind(){
- $("#archiveDate").addEventListener("change",e=>{if(e.target.value&&e.target.value<=today())loadDate(e.target.value);else e.target.value=today();});
- $("#archivePrev").addEventListener("click",()=>loadDate(shift(state.date,-1)));
- $("#archiveNext").addEventListener("click",()=>loadDate(shift(state.date,1)));
+ $("#archiveDate").addEventListener("change",e=>{if(e.target.value&&e.target.value<=today())loadDate(e.target.value);else e.target.value=state.date;});
+ $("#archivePrev").addEventListener("click",()=>{if(state.oldest&&state.date>state.oldest)loadDate(shift(state.date,-1));});
+ $("#archiveNext").addEventListener("click",()=>{if(state.date<today())loadDate(shift(state.date,1));});
  document.querySelectorAll("[data-offset]").forEach(b=>b.addEventListener("click",()=>loadDate(shift(today(),Number(b.dataset.offset)))));
  $("#archiveOldest").addEventListener("click",()=>{if(state.oldest)loadDate(state.oldest);});
 }
@@ -58,8 +63,8 @@ async function init(){
  bind();$("#archiveDate").max=today();$("#archiveDate").value=state.date;
  try{
   const rows=await readAll();const dates=rows.map(x=>x.prediction_date).filter(Boolean).sort();
-  state.oldest=dates[0]||null;$("#archiveDateStatus").textContent=state.oldest?"Published records from "+state.oldest+" onward":"No published records yet";
-  $("#archiveOldest").disabled=!state.oldest;updateGlobal(rows);
+  state.oldest=dates[0]||null;$("#archiveDateStatus").textContent=state.oldest?"Records since "+pretty(state.oldest):"No published records yet";
+  updateGlobal(rows);syncDateControls();
  }catch(e){$("#archiveDateStatus").textContent="Archive summary unavailable";}
  await loadDate(state.date);
 }
