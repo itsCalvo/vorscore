@@ -147,6 +147,7 @@ Deno.serve(async (req: Request) => {
     let unmatched = 0, ambiguous = 0, missingScores = 0;
     let backlogResultsUpdated = 0;
     const diagnostics: any[] = [];
+    const providerRowsByLeague = new Map<string, any[]>();
     const failures: any[] = [];
     const bySlug = new Map(fixtureRows.map((fixture: any) => [fixture.slug, fixture]));
 
@@ -161,6 +162,7 @@ Deno.serve(async (req: Request) => {
         }
 
         const resultRows = rows(await response.json());
+        providerRowsByLeague.set(league, resultRows);
         leaguesFetched++;
         const localFixtures = fixtureRows.filter((fixture: any) => fixture.league_code === league);
 
@@ -231,6 +233,52 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         failures.push({ league, reason: String(error).slice(0, 180) });
       }
+    }
+
+    // Persist fixture-level evidence for the admin monitor. Partial-name candidates are diagnostic only.
+    const diagnosticRows = backlogRows.filter((fixture: any) =>
+      fixture.result_status !== "finished" || fixture.home_score === null || fixture.away_score === null
+    ).map((fixture: any) => {
+      const league = fixture.league_code;
+      const providerRows = league ? (providerRowsByLeague.get(league) || []) : [];
+      const failed = failures.some((x: any) => x.league === league);
+      const candidates = providerRows.filter((row: any) => matchDate(row) === fixture.match_date);
+      const slugCandidates = candidates.filter((row: any) => (row.slug ?? row.match_slug ?? "") === fixture.slug);
+      const exactCandidates = candidates.filter((row: any) =>
+        normalize(row.homeTeam ?? row.home_team ?? row.home ?? "") === normalize(fixture.home_team) &&
+        normalize(row.awayTeam ?? row.away_team ?? row.away ?? "") === normalize(fixture.away_team)
+      );
+      const partialCandidates = candidates.filter((row: any) => {
+        const home = normalize(row.homeTeam ?? row.home_team ?? row.home ?? "");
+        const away = normalize(row.awayTeam ?? row.away_team ?? row.away ?? "");
+        const localHome = normalize(fixture.home_team), localAway = normalize(fixture.away_team);
+        return home && away && (home.includes(localHome) || localHome.includes(home)) &&
+          (away.includes(localAway) || localAway.includes(away));
+      });
+      let reason = "no_provider_result_for_fixture_date";
+      if (!league) reason = "missing_league_code";
+      else if (failed) reason = "provider_request_failed";
+      else if (slugCandidates.length > 1 || exactCandidates.length > 1) reason = "ambiguous_exact_match";
+      else if (slugCandidates.length === 1 && !goals(slugCandidates[0])) reason = "exact_slug_missing_score";
+      else if (exactCandidates.length === 1 && !goals(exactCandidates[0])) reason = "exact_team_match_missing_score";
+      else if (exactCandidates.length === 1 || slugCandidates.length === 1) reason = "exact_match_not_saved";
+      else if (partialCandidates.length) reason = "possible_team_name_variant";
+      return {
+        fixture_slug: fixture.slug, league_code: league, match_date: fixture.match_date,
+        home_team: fixture.home_team, away_team: fixture.away_team, reason,
+        provider_candidates: candidates.slice(0, 8).map((row: any) => ({
+          date: matchDate(row), home: row.homeTeam ?? row.home_team ?? row.home ?? null,
+          away: row.awayTeam ?? row.away_team ?? row.away ?? null,
+          slug: row.slug ?? row.match_slug ?? null, score: goals(row),
+          exact_teams: exactCandidates.includes(row), exact_slug: slugCandidates.includes(row),
+        })),
+        checked_at: now.toISOString(),
+      };
+    });
+    if (diagnosticRows.length) {
+      const { error: diagnosticError } = await db.from("football_charts_result_diagnostics")
+        .upsert(diagnosticRows, { onConflict: "fixture_slug" });
+      if (diagnosticError) throw diagnosticError;
     }
 
     return json({
