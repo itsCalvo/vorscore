@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "target_date must use YYYY-MM-DD." }, 400);
     }
 
-    // At 04:00 Africa/Nairobi, import the previous two completed local calendar days.
+    // Daily archive window plus every older fixture attached to an overdue pending pick.
     const localToday = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
     }).format(now);
@@ -86,25 +86,47 @@ Deno.serve(async (req: Request) => {
     const dateFrom = targetDate ?? addDays(localToday, -2);
     const dateTo = targetDate ?? addDays(localToday, -1);
 
-    // Results import is fixture-driven, not prediction-driven: every cached fixture
-    // in the date window is eligible, including games Vorscore did not pick.
-    const { data: fixtures, error: fixtureError } = await db.from("football_charts_matches")
-      .select("slug,league_code,match_date,home_team,away_team,home_score,away_score,result_status")
-      .gte("match_date", dateFrom)
-      .lte("match_date", dateTo)
-      .limit(5000);
-    if (fixtureError) throw fixtureError;
+    const { data: overduePicks, error: overdueError } = await db.from("daily_prediction_picks")
+      .select("fixture_slug,kickoff_at").eq("result_status", "pending")
+      .lt("kickoff_at", now.toISOString()).not("fixture_slug", "is", null).limit(5000);
+    if (overdueError) throw overdueError;
+    const overdueSlugs = [...new Set((overduePicks || []).map((pick: any) => pick.fixture_slug).filter(Boolean))] as string[];
 
-    const fixtureRows = fixtures || [];
-    const selectedLeagues = [...new Set(
-      fixtureRows.map((fixture: any) => fixture.league_code).filter(Boolean)
-    )] as string[];
+    const fixtureSelect = "slug,league_code,match_date,home_team,away_team,home_score,away_score,result_status";
+    const { data: recentFixtures, error: fixtureError } = await db.from("football_charts_matches")
+      .select(fixtureSelect).gte("match_date", dateFrom).lte("match_date", dateTo).limit(5000);
+    if (fixtureError) throw fixtureError;
+    let backlogFixtures: any[] = [];
+    if (overdueSlugs.length) {
+      const { data, error } = await db.from("football_charts_matches")
+        .select(fixtureSelect).in("slug", overdueSlugs).limit(5000);
+      if (error) throw error;
+      backlogFixtures = data || [];
+    }
+    const fixtureMap = new Map<string, any>();
+    for (const fixture of [...(recentFixtures || []), ...backlogFixtures]) {
+      if (fixture.slug) fixtureMap.set(fixture.slug, fixture);
+    }
+    const fixtureRows = [...fixtureMap.values()];
+    const overdueSlugSet = new Set(overdueSlugs);
+    const backlogRows = fixtureRows.filter((fixture: any) => overdueSlugSet.has(fixture.slug));
+    const unresolvedBacklogRows = backlogRows.filter((fixture: any) =>
+      fixture.result_status !== "finished" || fixture.home_score === null || fixture.away_score === null
+    );
+    const allowedDates = new Set(fixtureRows.map((fixture: any) => fixture.match_date).filter(Boolean));
+    const selectedLeagues = [...new Set([
+      ...unresolvedBacklogRows.map((fixture: any) => fixture.league_code),
+      ...fixtureRows.map((fixture: any) => fixture.league_code),
+    ].filter(Boolean))] as string[];
     const missingLeagueFixtures = fixtureRows.filter((fixture: any) => !fixture.league_code).length;
     if (!selectedLeagues.length) {
       return json({
         ok: true, dateFrom, dateTo, fixturesInWindow: fixtureRows.length,
         leaguesTargeted: 0, leaguesFetched: 0, resultsUpdated: 0,
-        message: "No cached fixtures in the completed-date window require a results lookup.",
+        overduePickRows: (overduePicks || []).length,
+        overdueFixturesFound: backlogRows.length,
+        unresolvedBacklogFixtures: unresolvedBacklogRows.length,
+        message: "No cached fixtures or overdue picked fixtures require a results lookup.",
       });
     }
 
@@ -123,6 +145,7 @@ Deno.serve(async (req: Request) => {
 
     let leaguesFetched = 0, updated = 0, alreadyCurrent = 0;
     let unmatched = 0, ambiguous = 0, missingScores = 0;
+    let backlogResultsUpdated = 0;
     const diagnostics: any[] = [];
     const failures: any[] = [];
     const bySlug = new Map(fixtureRows.map((fixture: any) => [fixture.slug, fixture]));
@@ -142,8 +165,11 @@ Deno.serve(async (req: Request) => {
         const localFixtures = fixtureRows.filter((fixture: any) => fixture.league_code === league);
 
         for (const result of resultRows) {
-          const date = matchDate(result);
-          if (!date || date < dateFrom || date > dateTo) continue;
+          const resultSlug = typeof result.slug === "string" ? result.slug :
+            typeof result.match_slug === "string" ? result.match_slug : null;
+          const slugFixture = resultSlug ? bySlug.get(resultSlug) : null;
+          const date = matchDate(result) ?? slugFixture?.match_date ?? null;
+          if (!date || !allowedDates.has(date)) continue;
           const homeName = result.homeTeam ?? result.home_team ?? result.home ?? "";
           const awayName = result.awayTeam ?? result.away_team ?? result.away ?? "";
           const home = normalize(homeName);
@@ -155,8 +181,6 @@ Deno.serve(async (req: Request) => {
             normalize(fixture.home_team) === home &&
             normalize(fixture.away_team) === away
           );
-          const resultSlug = typeof result.slug === "string" ? result.slug :
-            typeof result.match_slug === "string" ? result.match_slug : null;
           if (resultSlug && bySlug.has(resultSlug)) candidates = [bySlug.get(resultSlug)];
 
           if (candidates.length === 0) {
@@ -202,6 +226,7 @@ Deno.serve(async (req: Request) => {
           fixture.home_score = score[0];
           fixture.away_score = score[1];
           updated++;
+          if (overdueSlugSet.has(fixture.slug)) backlogResultsUpdated++;
         }
       } catch (error) {
         failures.push({ league, reason: String(error).slice(0, 180) });
@@ -212,6 +237,10 @@ Deno.serve(async (req: Request) => {
       ok: failures.length === 0,
       dateFrom, dateTo,
       fixturesInWindow: fixtureRows.length,
+      overduePickRows: (overduePicks || []).length,
+      overdueFixturesFound: backlogRows.length,
+      unresolvedBacklogFixtures: unresolvedBacklogRows.length,
+      backlogResultsUpdated,
       fixturesWithLeague: fixtureRows.length - missingLeagueFixtures,
       leaguesTargeted: selectedLeagues.length,
       leaguesFetched,
@@ -224,7 +253,7 @@ Deno.serve(async (req: Request) => {
       missingLeagueFixtures,
       diagnostics,
       failures: failures.slice(0, 20),
-      source: "Football Charts results endpoint; all cached fixtures in the date window are checked, independently of Vorscore picks.",
+      source: "Football Charts results endpoint; recent archive fixtures and older fixtures linked to overdue pending picks are checked.",
       settlement: "The existing settle-daily-picks job grades matched picks and accumulators from stored final scores; no additional provider requests are needed.",
       finishedAt: new Date().toISOString(),
     }, failures.length ? 207 : 200);
