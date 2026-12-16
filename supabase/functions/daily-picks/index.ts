@@ -314,8 +314,10 @@ Deno.serve(async (req: Request) => {
         : id.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace("2 5", "2.5").replace("1 5", "1.5").replace("3 5", "3.5"),
       picks: selected.filter((p: any) => p.category === id),
     })).filter((g) => g.picks.length > 0);
-    const modelAges = saved.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
-    const dataThroughDates = saved.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
+    const modelAges = selected.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
+    const dataThroughDates = selected.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
+    const storedModelAges = saved.map((p: any) => ageHours(p.model_computed_at, now)).filter((v: number | null): v is number => v !== null);
+    const storedDataThroughDates = saved.map((p: any) => p.model_data_through).filter((v: any): v is string => typeof v === "string").sort();
     const filteredStaleSnapshotPicks = saved.length - selected.length;
 
     return json({
@@ -340,6 +342,11 @@ Deno.serve(async (req: Request) => {
         newest_data_through: dataThroughDates[dataThroughDates.length - 1] || null,
         max_model_age_hours: MAX_MODEL_AGE_HOURS,
         max_data_age_days: MAX_DATA_AGE_DAYS,
+      },
+      stored_model_freshness: {
+        oldest_model_age_hours: storedModelAges.length ? Number(Math.max(...storedModelAges).toFixed(1)) : null,
+        oldest_data_through: storedDataThroughDates[0] || null,
+        newest_data_through: storedDataThroughDates[storedDataThroughDates.length - 1] || null,
       },
       stats: {
         fixtures_today: rows.length,
