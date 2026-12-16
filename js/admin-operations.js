@@ -177,6 +177,45 @@
     const {error}=await supabaseClient.from('site_content').upsert({content_key:'announcement',content,is_published:content.enabled,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'content_key'});
     msg('announcementMsg',error?'Save failed: '+error.message:'Announcement saved. It will display across public pages when enabled.',!error);
   }
+  async function loadSettlementMonitor(){
+    const ids=['settleOverduePicks','settleOverdueFixtures','settleScoredFixtures','settleMissingFixtures'];
+    ids.forEach(id=>{if($(id))$(id).textContent='…';});
+    $('settleMonitorRows').innerHTML='<div class="ops-muted">Checking overdue picks against saved Football Charts results…</div>';
+    try{
+      const now=new Date().toISOString();
+      const {data:picks,error:picksError}=await supabaseClient.from('daily_prediction_picks').select('id,fixture_slug,kickoff_at,home_team,away_team,result_status').eq('result_status','pending').lt('kickoff_at',now).limit(2000);
+      if(picksError)throw picksError;
+      const overdue=picks||[];
+      const slugs=[...new Set(overdue.map(p=>p.fixture_slug).filter(Boolean))];
+      let fixtures=[];
+      if(slugs.length){
+        const {data,error}=await supabaseClient.from('football_charts_matches').select('slug,league_code,match_date,home_team,away_team,status,result_status,home_score,away_score,result_fetched_at').in('slug',slugs).limit(2000);
+        if(error)throw error;
+        fixtures=data||[];
+      }
+      const bySlug=new Map(fixtures.map(f=>[f.slug,f]));
+      const scored=fixtures.filter(f=>f.result_status==='finished'&&Number.isInteger(f.home_score)&&Number.isInteger(f.away_score));
+      const missing=overdue.filter(p=>!p.fixture_slug||!bySlug.has(p.fixture_slug)).length;
+      const waiting=fixtures.filter(f=>f.result_status!=='finished'||f.home_score===null||f.away_score===null);
+      $('settleOverduePicks').textContent=String(overdue.length);
+      $('settleOverdueFixtures').textContent=String(slugs.length);
+      $('settleScoredFixtures').textContent=String(scored.length);
+      $('settleMissingFixtures').textContent=String(missing);
+      const oldest=overdue.map(p=>p.kickoff_at).filter(Boolean).sort()[0];
+      const latest=fixtures.map(f=>f.result_fetched_at).filter(Boolean).sort().slice(-1)[0];
+      const lines=[
+        ['Overdue picks with imported scores',overdue.filter(p=>p.fixture_slug&&scored.some(f=>f.slug===p.fixture_slug)).length+' of '+overdue.length+' picks currently have a saved final score.',overdue.length===0||overdue.every(p=>p.fixture_slug&&scored.some(f=>f.slug===p.fixture_slug))],
+        ['Overdue fixtures still awaiting results',waiting.length+' fixtures have no verified final score.',waiting.length===0],
+        ['Fixture links',missing===0?'Every overdue pick links to a Football Charts fixture.':missing+' overdue picks have no matching cached fixture.',missing===0]
+      ];
+      $('settleMonitorRows').innerHTML=lines.map(x=>'<div class="ops-check"><b class="'+(x[2]?'good':'bad')+'">'+(x[2]?'✓':'!')+'</b><div><strong>'+esc(x[0])+'</strong><small>'+esc(x[1])+'</small></div><span class="ops-muted">'+(x[2]?'OK':'ACTION')+'</span></div>').join('');
+      $('settleMonitorStatus').textContent='Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT · oldest overdue kickoff: '+(oldest?dt(oldest):'none')+' · latest saved result: '+(latest?dt(latest):'none')+'. Database state only; it does not prove a cron invocation succeeded.';
+    }catch(error){
+      ids.forEach(id=>{if($(id))$(id).textContent='—';});
+      $('settleMonitorRows').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Settlement monitor unavailable</strong><small>'+esc(error.message||error)+'</small></div></div>';
+      $('settleMonitorStatus').textContent='Could not verify results pipeline state.';
+    }
+  }
   async function runOpsAlerts(){
     const checks=[];
     const date=today();
@@ -207,7 +246,7 @@
     $('auditRefresh').addEventListener('click',loadAudit);
     $('siteContentLoad').addEventListener('click',loadSiteContent);$('siteContentSave').addEventListener('click',saveSiteContent);
     $('announcementSave').addEventListener('click',saveAnnouncement);
-    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);
+    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);$('resultsMonitorRefresh').addEventListener('click',loadSettlementMonitor);
   }
-  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts()]);};
+  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts(),loadSettlementMonitor()]);};
 })();
