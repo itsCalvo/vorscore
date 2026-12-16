@@ -98,3 +98,59 @@
     setStatus("Ready for the next article topic.");
   });
 })();
+
+// Editorial calendar, quality checks and one-click review workflow.
+(() => {
+  const host = document.getElementById('autoblogPanel');
+  if (!host || document.getElementById('autoblogCalendar')) return;
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.id = 'autoblogCalendar';
+  panel.dataset.adminView = 'blog';
+  panel.innerHTML = `
+    <div class="overview-head"><div><div class="eyebrow">EDITORIAL CONTROL</div><h2 style="margin:0">Content calendar</h2>
+    <p class="overview-note">Review drafts, upcoming scheduled posts and published articles. Publishing always requires an explicit admin action or a scheduled time you set.</p></div>
+    <button class="btn-cancel" id="autoblogRefresh" type="button">Refresh</button></div>
+    <div class="grid" id="autoblogStats"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+      <select id="autoblogFilter" aria-label="Filter content"><option value="all">All content</option><option value="draft">Drafts</option><option value="scheduled">Scheduled</option><option value="published">Published</option></select>
+      <input id="autoblogSearch" type="search" placeholder="Search title or category" aria-label="Search articles" style="flex:1;min-width:180px">
+    </div>
+    <div class="blog-table-wrap"><table><thead><tr><th>Article</th><th>Status</th><th>Schedule / publish date</th><th>SEO</th><th>Actions</th></tr></thead><tbody id="autoblogCalendarRows"><tr><td colspan="5">Loading content…</td></tr></tbody></table></div>
+    <p class="blog-help">Quality gate: 250+ words, useful excerpt, HTTPS cover URL when supplied, unique slug, SEO title and description. The generator targets 650–850 words. Human review remains mandatory.</p>
+  `;
+  host.parentNode.insertBefore(panel, host.nextSibling);
+  const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  let posts = [];
+  async function refresh() {
+    const tbody = document.getElementById('autoblogCalendarRows');
+    tbody.innerHTML = '<tr><td colspan="5">Loading…</td></tr>';
+    const { data, error } = await supabaseClient.from('blog_posts').select('*').order('created_at',{ascending:false}).limit(150);
+    if (error) { tbody.innerHTML = '<tr><td colspan="5">'+esc(error.message)+'</td></tr>'; return; }
+    posts = data || [];
+    const count = status => posts.filter(p => p.status === status).length;
+    document.getElementById('autoblogStats').innerHTML = [
+      ['Drafts',count('draft')],['Scheduled',count('scheduled')],['Published',count('published')]
+    ].map(([label,value])=>'<div class="metric-card"><div class="metric-label">'+label+'</div><div class="metric-value">'+value+'</div></div>').join('');
+    render();
+  }
+  function render() {
+    const filter = document.getElementById('autoblogFilter').value;
+    const query = document.getElementById('autoblogSearch').value.trim().toLowerCase();
+    const rows = posts.filter(p=>(filter==='all'||p.status===filter)&&(!query||(p.title+' '+p.category+' '+p.slug).toLowerCase().includes(query)));
+    document.getElementById('autoblogCalendarRows').innerHTML = rows.map(p=>{
+      const date = p.status==='scheduled' ? p.scheduled_at : p.published_at;
+      const dateText = date ? new Date(date).toLocaleString('en-GB',{timeZone:'Africa/Nairobi'})+' EAT' : '—';
+      const seo = Boolean(p.seo_title && p.seo_description);
+      const quality = (String(p.content||'').trim().split(/\\s+/).filter(Boolean).length>=250) && String(p.excerpt||'').length>=35;
+      return '<tr><td><strong>'+esc(p.title)+'</strong><div class="post-slug">/'+esc(p.slug)+'</div></td><td><span class="badge '+esc(p.status)+'">'+esc(p.status)+'</span></td><td>'+esc(dateText)+'</td><td>'+(seo?'Ready':'Needs metadata')+' · '+(quality?'Content OK':'Check content')+'</td><td class="row-actions"><button class="icon-link" type="button" data-edit="'+esc(p.id)+'">Edit</button>'+(p.status==='draft'?'<button class="icon-link" type="button" data-publish="'+esc(p.id)+'">Publish</button>':'')+(p.status==='scheduled'?'<button class="icon-link" type="button" data-unschedule="'+esc(p.id)+'">Unschedule</button>':'')+'</td></tr>';
+    }).join('') || '<tr><td colspan="5">No articles match this filter.</td></tr>';
+    document.getElementById('autoblogCalendarRows').querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const p=posts.find(x=>x.id===b.dataset.edit);if(p&&typeof window.editBlogPost==='function')window.editBlogPost(p);}));
+    document.getElementById('autoblogCalendarRows').querySelectorAll('[data-publish]').forEach(b=>b.addEventListener('click',async()=>{const p=posts.find(x=>x.id===b.dataset.publish);if(!p||!confirm('Publish “'+p.title+'” now? Review the full article first.'))return;const {error}=await supabaseClient.from('blog_posts').update({status:'published',published_at:new Date().toISOString(),scheduled_at:null,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)alert(error.message);else await refresh();}));
+    document.getElementById('autoblogCalendarRows').querySelectorAll('[data-unschedule]').forEach(b=>b.addEventListener('click',async()=>{const p=posts.find(x=>x.id===b.dataset.unschedule);if(!p||!confirm('Move this scheduled article back to drafts?'))return;const {error}=await supabaseClient.from('blog_posts').update({status:'draft',scheduled_at:null,updated_at:new Date().toISOString()}).eq('id',p.id);if(error)alert(error.message);else await refresh();}));
+  }
+  document.getElementById('autoblogRefresh').addEventListener('click',refresh);
+  document.getElementById('autoblogFilter').addEventListener('change',render);
+  document.getElementById('autoblogSearch').addEventListener('input',render);
+  refresh();
+})();
