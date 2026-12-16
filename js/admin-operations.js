@@ -356,7 +356,7 @@
     $('auditRefresh').addEventListener('click',loadAudit);
     $('siteContentLoad').addEventListener('click',loadSiteContent);$('siteContentSave').addEventListener('click',saveSiteContent);
     $('announcementSave').addEventListener('click',saveAnnouncement);
-    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);$('resultsMonitorRefresh').addEventListener('click',loadSettlementMonitor);$('modelFreshnessRefresh').addEventListener('click',loadModelFreshnessMonitor);
+    $('opsAlertsRefresh').addEventListener('click',runOpsAlerts);$('resultsMonitorRefresh').addEventListener('click',loadSettlementMonitor);$('modelFreshnessRefresh').addEventListener('click',loadModelFreshnessMonitor);$('telegramDeliveryRefresh').addEventListener('click',loadTelegramDeliveryMonitor);
   }
-  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts(),loadSettlementMonitor(),loadModelFreshnessMonitor()]);};
+  window.loadAdminOperations=async()=>{bind();await Promise.all([loadResults(),runPublishingCheck(),loadAnalytics(),loadFixtureIntel(),loadAudit(),loadSiteContent(),runOpsAlerts(),loadSettlementMonitor(),loadModelFreshnessMonitor(),loadTelegramDeliveryMonitor()]);};
 })();

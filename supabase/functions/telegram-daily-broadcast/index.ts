@@ -45,13 +45,55 @@ function isFreshPick(p: any, now = new Date()) {
 function confidence10(v: unknown) {
   const n = Number(v); return Number.isFinite(n) ? (n / 10).toFixed(1) + "/10" : "N/A";
 }
-async function sendTelegram(token: string, message: string, botLink?: string) {
-  const body: Record<string, unknown> = { chat_id: CHAT_ID, text: message, parse_mode: "HTML", disable_web_page_preview: true };
-  if (botLink) body.reply_markup = { inline_keyboard: [[{ text: "💎 OPEN VORSCORE BOT · VIP OPTIONS", url: botLink }]] };
-  const r = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await r.json();
-  if (!r.ok || !data.ok) throw new Error("Telegram send failed: " + JSON.stringify(data));
-  return data.result?.message_id ?? null;
+async function recordTelegramAttempt(db: any, input: any) {
+  try {
+    let attempt = 1;
+    if (input.correlation_key) {
+      const prior = await db.from("telegram_delivery_attempts").select("attempt_number").eq("correlation_key", input.correlation_key).order("attempt_number", { ascending: false }).limit(1).maybeSingle();
+      if (!prior.error && prior.data?.attempt_number) attempt = Number(prior.data.attempt_number) + 1;
+    }
+    const { error } = await db.from("telegram_delivery_attempts").insert({
+      publisher: input.publisher, slot: input.slot, destination_chat_id: String(input.chat_id), destination_label: input.destination_label,
+      status: input.status, message_id: input.message_id ?? null, error_code: input.error_code ?? null,
+      error_description: input.error_description ? String(input.error_description).slice(0, 500) : null,
+      response_summary: input.response_summary || {}, message_preview: String(input.message || "").replace(/<[^>]*>/g, "").slice(0, 240),
+      correlation_key: input.correlation_key || null, attempt_number: attempt, duration_ms: input.duration_ms ?? null,
+      sent_at: input.status === "sent" ? new Date().toISOString() : null
+    });
+    if (error) console.error("Telegram delivery log insert failed", error.message);
+  } catch (error) { console.error("Telegram delivery logger failed", String(error)); }
+}
+async function sendTelegramLogged(db: any, token: string, chatId: string, destinationLabel: string, message: string, meta: any, extra: Record<string, unknown> = {}) {
+  const started = Date.now(); let logged = false;
+  const record = async (status: string, response: any, errorDescription?: string) => recordTelegramAttempt(db, {
+    publisher: meta.publisher, slot: meta.slot, chat_id: chatId, destination_label: destinationLabel, status,
+    message_id: response?.result?.message_id ?? null, error_code: response?.error_code ?? null,
+    error_description: errorDescription || response?.description || null,
+    response_summary: response ? { ok: response.ok === true, error_code: response.error_code ?? null, description: response.description ?? null, message_id: response.result?.message_id ?? null, telegram_date: response.result?.date ?? null } : {},
+    message, correlation_key: meta.correlation_key, duration_ms: Date.now() - started
+  });
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true, ...extra })
+    });
+    let data: any = null; try { data = await response.json(); } catch { data = null; }
+    if (!response.ok || !data?.ok) {
+      await record("failed", data, String(data?.description || ("HTTP " + response.status))); logged = true;
+      throw new Error("Telegram sendMessage failed: " + String(data?.description || response.status));
+    }
+    await record("sent", data); logged = true; return data.result || {};
+  } catch (error) {
+    if (!logged) await record("failed", null, String(error));
+    throw error;
+  }
+}
+async function sendTelegram(admin: any, token: string, message: string, slot: string, date: string, botLink?: string) {
+  const extra: Record<string, unknown> = {};
+  if (botLink) extra.reply_markup = { inline_keyboard: [[{ text: "💎 OPEN VORSCORE BOT · VIP OPTIONS", url: botLink }]] };
+  const result = await sendTelegramLogged(admin, token, CHAT_ID, "Public channel", message,
+    { publisher: "telegram-daily-broadcast", slot, correlation_key: "public:" + date + ":" + slot }, extra);
+  return result.message_id ?? null;
 }
 async function botDeepLink(token: string) {
   const r = await fetch("https://api.telegram.org/bot" + token + "/getMe");
@@ -73,6 +115,7 @@ function line(p: any, i: number) {
     esc(p.label || p.selection || p.market) + " · <b>" + confidence10(p.confidence) + "</b> · " + timeEAT(p.kickoff_at);
 }
 async function resultsMessage(admin: any, token: string, date: string) {
+  const send = (message: string) => sendTelegram(admin, token, message, "results", date);
   const yesterday = previousDate(date);
   const q = await admin.from("daily_prediction_picks")
     .select("id,prediction_date,market_key,home_team,away_team,label,selection,result_status,final_home_score,final_away_score,match_date")
@@ -80,7 +123,7 @@ async function resultsMessage(admin: any, token: string, date: string) {
   if (q.error) throw q.error;
   const rows = q.data || [];
   if (!rows.length) {
-    await sendTelegram(token, "📊 <b>VORSCORE · YESTERDAY'S RESULTS</b>\n\nNo published predictions were recorded for " + esc(yesterday) + ".");
+    await send( "📊 <b>VORSCORE · YESTERDAY'S RESULTS</b>\n\nNo published predictions were recorded for " + esc(yesterday) + ".");
     return { yesterday, picks: 0, settled: 0 };
   }
   const settled = rows.filter((p: any) => ["won", "win", "lost", "loss", "void"].includes(String(p.result_status).toLowerCase()));
@@ -129,13 +172,14 @@ async function resultsMessage(admin: any, token: string, date: string) {
     "Wins and losses are both included. Pending and void selections are never counted as wins.",
     "18+ only · Bet responsibly.",
   ].join("\n");
-  await sendTelegram(token, message);
+  await send( message);
   return { yesterday, picks: rows.length, settled: settled.length, pending, wins, losses, voids };
 }
 async function betOfDay(admin: any, token: string, date: string) {
+  const send = (message: string) => sendTelegram(admin, token, message, "bet_of_day", date);
   const feed = await currentFeedFresh(admin);
   if (!feed.fresh) {
-    await sendTelegram(token, "🌅 <b>VORSCORE | BET OF THE DAY</b>\n\nThe fixture feed is stale. No outdated selection will be promoted.");
+    await send( "🌅 <b>VORSCORE | BET OF THE DAY</b>\n\nThe fixture feed is stale. No outdated selection will be promoted.");
     return { sent: true, reason: "Stale fixture feed.", feed_age_hours: feed.age_hours };
   }
   const q = await admin.from("daily_prediction_picks")
@@ -144,7 +188,7 @@ async function betOfDay(admin: any, token: string, date: string) {
   if (q.error) throw q.error;
   const freshRows = (q.data || []).filter((p: any) => isFreshPick(p));
   if (!freshRows.length) {
-    await sendTelegram(token, "🌅 <b>VORSCORE | BET OF THE DAY</b>\n\nNo fresh model-backed selection is available today. We will not promote an outdated prediction.");
+    await send( "🌅 <b>VORSCORE | BET OF THE DAY</b>\n\nNo fresh model-backed selection is available today. We will not promote an outdated prediction.");
     return { sent: true, reason: "No fresh model-backed picks." };
   }
   const cfg = await admin.from("homepage_featured_pick").select("pick_id,prediction_date").eq("id", 1).maybeSingle();
@@ -164,7 +208,7 @@ async function betOfDay(admin: any, token: string, date: string) {
     "🕒 Kick-off: " + timeEAT(featured.kickoff_at), "",
     "Predictions are estimates, not guarantees. 18+ only. Bet responsibly.",
   ].join("\n");
-  await sendTelegram(token, message);
+  await send( message);
   const snap = await admin.from("telegram_daily_featured_picks").insert({
     prediction_date: date, pick_id: featured.id,
     selection_snapshot: { home_team: featured.home_team, away_team: featured.away_team, label: featured.label || featured.selection || featured.market, confidence: featured.confidence, kickoff_at: featured.kickoff_at, mode },
@@ -173,6 +217,7 @@ async function betOfDay(admin: any, token: string, date: string) {
   return { sent: true, pick_id: featured.id, mode, fresh_candidates: freshRows.length };
 }
 async function freePicks(admin: any, token: string, date: string) {
+  const send = (message: string) => sendTelegram(admin, token, message, "free_picks", date);
   const feed = await currentFeedFresh(admin);
   const q = await admin.from("daily_prediction_picks").select("id,kickoff_at,league,home_team,away_team,market_key,market,selection,label,confidence,probability,model_computed_at,model_data_through")
     .eq("prediction_date", date).in("market_key", ["straight-wins", "btts"])
@@ -184,7 +229,7 @@ async function freePicks(admin: any, token: string, date: string) {
   const section = (title: string, group: any[]) => group.length
     ? "<b>" + title + "</b>\n" + group.map(line).join("\n\n")
     : "<b>" + title + "</b>\nNo eligible published selections today.";
-  await sendTelegram(token, [
+  await send( [
     "⚽ <b>VORSCORE | TODAY'S FREE PICKS</b>",
     feed.fresh
       ? "📅 " + esc(date) + " · Top selections ranked by confidence"
@@ -196,12 +241,13 @@ async function freePicks(admin: any, token: string, date: string) {
   return { straight: straight.length, btts: btts.length };
 }
 async function highFive(admin: any, token: string, date: string) {
+  const send = (message: string) => sendTelegram(admin, token, message, "high_five", date);
   const q = await admin.from("daily_accumulators").select("title,selections,combined_odds,target_odds,result_status")
     .eq("prediction_date", date).eq("product_key", "high_five").eq("publication_status", "published").maybeSingle();
   if (q.error) throw q.error;
   const a = q.data;
   if (!a) {
-    await sendTelegram(token, "🔥 <b>VORSCORE | HIGH FIVE</b>\n\nNo approved High Five accumulator has been published for " + esc(date) + ". We will not manufacture a slip or substitute unapproved selections.");
+    await send( "🔥 <b>VORSCORE | HIGH FIVE</b>\n\nNo approved High Five accumulator has been published for " + esc(date) + ". We will not manufacture a slip or substitute unapproved selections.");
     return { sent: false, reason: "No approved High Five record." };
   }
   const legs = Array.isArray(a.selections) ? a.selections : [];
@@ -210,10 +256,11 @@ async function highFive(admin: any, token: string, date: string) {
     "\n   🎯 " + esc(s.label || s.selection || s.market || s.pick || "Selection"));
   const odds = a.combined_odds != null ? "\n📈 Combined odds: <b>" + esc(a.combined_odds) + "</b>" :
     a.target_odds != null ? "\n🎯 Target odds: <b>" + esc(a.target_odds) + "</b>" : "";
-  await sendTelegram(token, ["🔥 <b>VORSCORE | HIGH FIVE</b>", "📅 " + esc(date), "", esc(a.title || "Today's approved High Five"), "", ...formatted, odds, "", "All selections must win. No guaranteed outcomes. 18+ only."].join("\n"));
+  await send( ["🔥 <b>VORSCORE | HIGH FIVE</b>", "📅 " + esc(date), "", esc(a.title || "Today's approved High Five"), "", ...formatted, odds, "", "All selections must win. No guaranteed outcomes. 18+ only."].join("\n"));
   return { sent: true, legs: legs.length };
 }
-async function cta(token: string, botLink: string, date: string) {
+async function cta(admin: any, token: string, botLink: string, date: string) {
+  const send = (message: string, link?: string) => sendTelegram(admin, token, message, "cta", date, link);
   const message = [
     "📊 <b>MORE FREE PREDICTIONS</b>",
     "Explore the full VorScore board for today's other markets:",
@@ -223,7 +270,7 @@ async function cta(token: string, botLink: string, date: string) {
     "",
     "No guaranteed wins. Past performance does not guarantee future results. 18+ only.",
   ].join("\n");
-  await sendTelegram(token, message, botLink);
+  await send( message, botLink);
   return { sent: true, bot_link: botLink };
 }
 
@@ -243,7 +290,7 @@ Deno.serve(async (req: Request) => {
   if (!allowed.includes(slot)) return json({ ok: false, error: "Invalid slot.", allowed_slots: allowed }, 400);
   const date = dateNairobi();
   if (slot === "test") {
-    const message_id = await sendTelegram(token, "🧪 <b>VORSCORE TEST</b>\n\nPublic channel delivery is working. This is a test message; no action is needed.");
+    const message_id = await sendTelegram(admin, token, "🧪 <b>VORSCORE TEST</b>\n\nPublic channel delivery is working. This is a test message; no action is needed.", "test", date);
     return json({ ok: true, sent: true, date, slot, destination: CHAT_ID, message_id });
   }
   const claimed = await claimSlot(admin, date, slot);
@@ -254,7 +301,7 @@ Deno.serve(async (req: Request) => {
     else if (slot === "bet_of_day") result = await betOfDay(admin, token, date);
     else if (slot === "free_picks") result = await freePicks(admin, token, date);
     else if (slot === "high_five") result = await highFive(admin, token, date);
-    else result = await cta(token, await botDeepLink(token), date);
+    else result = await cta(admin, token, await botDeepLink(token), date);
     return json({ ok: true, sent: true, date, slot, result });
   } catch (error) {
     await releaseSlot(admin, date, slot);
