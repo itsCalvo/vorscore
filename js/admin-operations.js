@@ -7,6 +7,52 @@
   const markets=[['straight-wins','Straight Wins'],['over-1.5','Over 1.5'],['under-1.5','Under 1.5'],['btts','BTTS'],['over-2.5','Over 2.5'],['under-2.5','Under 2.5'],['over-3.5','Over 3.5'],['under-3.5','Under 3.5']];
   const msg=(id,text,ok=false)=>{if($(id)){$(id).textContent=text;$(id).className='status-msg '+(ok?'ok':'err');}};
   const dt=v=>v?new Date(v).toLocaleString('en-KE',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'}):'Kickoff TBC';
+  async function loadTelegramDeliveryMonitor(){
+    ['telegramDeliveryTotal','telegramDeliverySent','telegramDeliveryFailed','telegramDeliveryLastSent'].forEach(id=>{if($(id))$(id).textContent='…';});
+    $('telegramDeliveryRows').innerHTML='<div class="ops-muted">Loading Telegram delivery attempts…</div>';
+    try{
+      const {data,error}=await supabaseClient.from('telegram_delivery_attempts')
+        .select('created_at,publisher,slot,destination_label,status,message_id,error_code,error_description,attempt_number,duration_ms,correlation_key')
+        .order('created_at',{ascending:false}).limit(100);
+      if(error)throw error;
+      const rows=data||[],sent=rows.filter(x=>x.status==='sent'),failed=rows.filter(x=>x.status==='failed');
+      const lastSent=sent[0];
+      $('telegramDeliveryTotal').textContent=String(rows.length);
+      $('telegramDeliverySent').textContent=String(sent.length);
+      $('telegramDeliveryFailed').textContent=String(failed.length);
+      $('telegramDeliveryLastSent').textContent=lastSent?dt(lastSent.created_at):'None yet';
+      const date=today();
+      const expected=[
+        {key:'public:'+date+':bet_of_day',label:'Bet of the Day',time:'09:00',publisher:'Public channel'},
+        {key:'public:'+date+':free_picks',label:'Free Picks',time:'09:05',publisher:'Public channel'},
+        {key:'public:'+date+':high_five',label:'High Five',time:'09:10',publisher:'Public channel'},
+        {key:'public:'+date+':cta',label:'Website / VIP CTA',time:'09:15',publisher:'Public channel'},
+        {key:'public:'+date+':results',label:'Previous-day results',time:'09:20',publisher:'Public channel'},
+        {key:'vip:'+date+':vip_doubles:scheduled_tips',label:'VIP Double',time:'11:00',publisher:'VIP channel'},
+        {key:'vip:'+date+':vip_rollover:scheduled_tips',label:'VIP Rollover',time:'11:00',publisher:'VIP channel'}
+      ];
+      $('telegramDeliveryCoverage').innerHTML=expected.map(item=>{
+        const attempts=rows.filter(x=>x.correlation_key===item.key);
+        const latest=attempts[0];
+        const status=!latest?'No attempt recorded':latest.status==='sent'?'Telegram accepted':latest.status==='failed'?'Failed':'Skipped';
+        const cls=!latest?'ops-muted':latest.status==='sent'?'good':latest.status==='failed'?'bad':'ops-muted';
+        const detail=latest?'Last attempt '+dt(latest.created_at)+' · Attempt '+(latest.attempt_number||1)+(attempts.length>1?' · '+attempts.length+' total attempts':'')+(latest.error_description?' · '+latest.error_description:''):'Expected at '+item.time+' EAT. No delivery attempt has been logged today.';
+        return '<div class="ops-check"><b class="'+cls+'">'+(latest?.status==='sent'?'✓':latest?.status==='failed'?'!':'·')+'</b><div><strong>'+esc(item.label)+'</strong><small>'+esc(item.publisher)+' · Scheduled '+item.time+' EAT · '+esc(detail)+'</small></div><span class="ops-muted">'+status+'</span></div>';
+      }).join('');
+      $('telegramDeliveryRows').innerHTML=rows.length?rows.map(row=>{
+        const ok=row.status==='sent',label=ok?'Accepted':row.status==='failed'?'Failed':'Skipped';
+        const details=[row.publisher,row.message_id?'Message ID '+row.message_id:null,'Attempt '+(row.attempt_number||1),row.duration_ms!=null?row.duration_ms+'ms':null,row.error_code?'Telegram '+row.error_code:null].filter(Boolean).join(' · ');
+        return '<div class="ops-check"><b class="'+(ok?'good':row.status==='failed'?'bad':'ops-muted')+'">'+(ok?'✓':row.status==='failed'?'!':'·')+'</b><div><strong>'+esc(row.destination_label)+' · '+esc(row.slot)+'</strong><small>'+esc(details)+' · '+esc(dt(row.created_at))+(row.error_description?' · '+esc(row.error_description):'')+'</small></div><span class="ops-muted">'+label+'</span></div>';
+      }).join(''):'<div class="ops-muted">No Telegram send attempts have been recorded yet. New publisher executions will appear here.</div>';
+      $('telegramDeliveryStatus').textContent='Showing the latest '+rows.length+' attempts. Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT. A retry creates a separate attempt record.';
+    }catch(error){
+      ['telegramDeliveryTotal','telegramDeliverySent','telegramDeliveryFailed','telegramDeliveryLastSent'].forEach(id=>{if($(id))$(id).textContent='—';});
+      $('telegramDeliveryRows').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Delivery log unavailable</strong><small>'+esc(error.message||error)+'</small></div></div>';
+      if($('telegramDeliveryCoverage'))$('telegramDeliveryCoverage').innerHTML='';
+      $('telegramDeliveryStatus').textContent='Check admin access to telegram_delivery_attempts.';
+    }
+  }
+
   async function fetchDailyPicksStatus(){
     const response=await fetch(SUPABASE_URL+'/functions/v1/daily-picks',{
       method:'POST',
