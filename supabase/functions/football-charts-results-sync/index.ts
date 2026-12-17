@@ -114,10 +114,26 @@ Deno.serve(async (req: Request) => {
       fixture.result_status !== "finished" || fixture.home_score === null || fixture.away_score === null
     );
     const allowedDates = new Set(fixtureRows.map((fixture: any) => fixture.match_date).filter(Boolean));
-    const selectedLeagues = [...new Set([
-      ...unresolvedBacklogRows.map((fixture: any) => fixture.league_code),
-      ...fixtureRows.map((fixture: any) => fixture.league_code),
-    ].filter(Boolean))] as string[];
+    // Reserve room for the 99-request full fixture refresh. Results ingestion gets
+    // at most the remaining 76 requests from the shared 175-request daily budget.
+    // Overdue-pick leagues always take priority; archive leagues rotate daily.
+    const MAX_RESULT_REQUESTS_PER_RUN = 76;
+    const priorityLeagues = [...new Set(
+      unresolvedBacklogRows.map((fixture: any) => fixture.league_code).filter(Boolean)
+    )] as string[];
+    const prioritySet = new Set(priorityLeagues);
+    const archiveLeagues = [...new Set(
+      fixtureRows.map((fixture: any) => fixture.league_code).filter(Boolean)
+    )].filter((league: string) => !prioritySet.has(league)).sort() as string[];
+    const rotationDay = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000);
+    const rotationStart = archiveLeagues.length ? rotationDay % archiveLeagues.length : 0;
+    const rotatedArchiveLeagues = archiveLeagues.length
+      ? [...archiveLeagues.slice(rotationStart), ...archiveLeagues.slice(0, rotationStart)]
+      : [];
+    const selectedLeagues = [
+      ...priorityLeagues.slice(0, MAX_RESULT_REQUESTS_PER_RUN),
+      ...rotatedArchiveLeagues.slice(0, Math.max(0, MAX_RESULT_REQUESTS_PER_RUN - priorityLeagues.length)),
+    ];
     const missingLeagueFixtures = fixtureRows.filter((fixture: any) => !fixture.league_code).length;
     if (!selectedLeagues.length) {
       return json({
@@ -135,7 +151,7 @@ Deno.serve(async (req: Request) => {
     const fullRequestCount = selectedLeagues.length;
     const fullBudget = await db.rpc("reserve_football_charts_api_budget", {
       p_requests: fullRequestCount,
-      p_purpose: "results-daily-fixture-archive",
+      p_purpose: "results-priority-backlog-rotating-archive",
     });
     budget = fullBudget.data === true;
     budgetError = fullBudget.error;
@@ -143,7 +159,7 @@ Deno.serve(async (req: Request) => {
     if (!budget) {
       return json({
         ok: false, error: "Daily provider safety budget reached; results import skipped.",
-        requestsRequested: fullRequestCount, dateFrom, dateTo,
+        requestsRequested: fullRequestCount, requestLimit: MAX_RESULT_REQUESTS_PER_RUN, dateFrom, dateTo,
         fixturesInWindow: fixtureRows.length, leaguesTargeted: fullRequestCount,
       }, 429);
     }
@@ -314,6 +330,9 @@ Deno.serve(async (req: Request) => {
       backlogResultsUpdated,
       fixturesWithLeague: fixtureRows.length - missingLeagueFixtures,
       leaguesTargeted: selectedLeagues.length,
+      priorityLeaguesTargeted: Math.min(priorityLeagues.length, MAX_RESULT_REQUESTS_PER_RUN),
+      archiveLeaguesTargeted: Math.max(0, selectedLeagues.length - Math.min(priorityLeagues.length, MAX_RESULT_REQUESTS_PER_RUN)),
+      requestLimit: MAX_RESULT_REQUESTS_PER_RUN,
       leaguesFetched,
       providerRequestsReserved: selectedLeagues.length,
       resultsUpdated: updated,
