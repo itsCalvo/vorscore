@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
     if (overdueError) throw overdueError;
     const overdueSlugs = [...new Set((overduePicks || []).map((pick: any) => pick.fixture_slug).filter(Boolean))] as string[];
 
-    const fixtureSelect = "slug,league_code,match_date,home_team,away_team,home_score,away_score,result_status";
+    const fixtureSelect = "slug,provider_fixture_id,league_code,match_date,home_team,away_team,home_score,away_score,result_status";
     const { data: recentFixtures, error: fixtureError } = await db.from("football_charts_matches")
       .select(fixtureSelect).gte("match_date", dateFrom).lte("match_date", dateTo).limit(5000);
     if (fixtureError) throw fixtureError;
@@ -172,6 +172,8 @@ Deno.serve(async (req: Request) => {
     const providerRowsByLeague = new Map<string, any[]>();
     const failures: any[] = [];
     const bySlug = new Map(fixtureRows.map((fixture: any) => [fixture.slug, fixture]));
+    const byProviderFixtureId = new Map(fixtureRows.filter((fixture: any) => fixture.provider_fixture_id)
+      .map((fixture: any) => [String(fixture.provider_fixture_id), fixture]));
 
     for (const league of selectedLeagues) {
       try {
@@ -191,21 +193,26 @@ Deno.serve(async (req: Request) => {
         for (const result of resultRows) {
           const resultSlug = typeof result.slug === "string" ? result.slug :
             typeof result.match_slug === "string" ? result.match_slug : null;
+          const rawProviderId = result.id ?? result.fixture_id ?? result.match_id ?? result.provider_fixture_id;
+          const resultProviderId = rawProviderId == null ? null : String(rawProviderId);
+          // Exact provider identity wins over date/team metadata, including rescheduled fixtures.
+          const providerIdFixture = resultProviderId ? byProviderFixtureId.get(resultProviderId) : null;
           const slugFixture = resultSlug ? bySlug.get(resultSlug) : null;
-          const date = matchDate(result) ?? slugFixture?.match_date ?? null;
-          if (!date || !allowedDates.has(date)) continue;
+          const identityFixture = providerIdFixture ?? slugFixture ?? null;
+          const date = matchDate(result) ?? identityFixture?.match_date ?? null;
+          if (!identityFixture && (!date || !allowedDates.has(date))) continue;
           const homeName = result.homeTeam ?? result.home_team ?? result.home ?? "";
           const awayName = result.awayTeam ?? result.away_team ?? result.away ?? "";
           const home = normalize(homeName);
           const away = normalize(awayName);
-          if (!home || !away) continue;
-
-          let candidates = localFixtures.filter((fixture: any) =>
-            fixture.match_date === date &&
-            normalize(fixture.home_team) === home &&
-            normalize(fixture.away_team) === away
-          );
-          if (resultSlug && bySlug.has(resultSlug)) candidates = [bySlug.get(resultSlug)];
+          let candidates = identityFixture ? [identityFixture] : [];
+          if (!identityFixture && home && away && date) {
+            candidates = localFixtures.filter((fixture: any) =>
+              fixture.match_date === date &&
+              normalize(fixture.home_team) === home &&
+              normalize(fixture.away_team) === away
+            );
+          }
 
           if (candidates.length === 0) {
             unmatched++;
@@ -266,7 +273,8 @@ Deno.serve(async (req: Request) => {
       const failed = failures.some((x: any) => x.league === league);
       const candidates = providerRows.filter((row: any) => matchDate(row) === fixture.match_date);
       const slugCandidatesAnyDate = providerRows.filter((row: any) =>
-        (row.slug ?? row.match_slug ?? "") === fixture.slug
+        (row.slug ?? row.match_slug ?? "") === fixture.slug ||
+        String(row.id ?? row.fixture_id ?? row.match_id ?? row.provider_fixture_id ?? "") === String(fixture.provider_fixture_id ?? "")
       );
       const exactCandidatesAnyDate = providerRows.filter((row: any) =>
         normalize(row.homeTeam ?? row.home_team ?? row.home ?? "") === normalize(fixture.home_team) &&
