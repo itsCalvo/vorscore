@@ -63,7 +63,10 @@ function toRow(m:any,response:any) {
   const model=modelInfo(predictions);
   const computedAt=model.computed&&!Number.isNaN(Date.parse(model.computed))?new Date(model.computed).toISOString():null;
   return {
-    slug,match_date:date,kickoff_at:kickoffAt,kickoff_utc:time,
+    slug,
+    // Prefer native provider ID; current Football Charts payloads expose slug as stable fixture key.
+    provider_fixture_id:String(m.id??m.fixture_id??m.match_id??slug),
+    match_date:date,kickoff_at:kickoffAt,kickoff_utc:time,
     status:String(m.status??"scheduled"),league_code:m.league??null,country:m.country??null,
     league_name:m.real_league_name??null,home_team:String(m.home_team),away_team:String(m.away_team),
     provider_url:m.url??null,model_predictions:predictions,selected_model:model.selectedName,
