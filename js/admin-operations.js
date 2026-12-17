@@ -193,7 +193,7 @@
     try{
       for(let page=0;page<30;page++){
         const {data,error}=await supabaseClient.from('daily_prediction_picks')
-          .select('prediction_date,kickoff_at,league,market_key,confidence,result_status')
+          .select('prediction_date,kickoff_at,league,market_key,probability,confidence,result_status')
           .not('kickoff_at','is',null).lte('kickoff_at',now)
           .order('kickoff_at',{ascending:true}).range(from,from+999);
         if(error)throw error;
@@ -206,6 +206,10 @@
     const losses=rows.filter(r=>r.result_status==='lost').length;
     const voids=rows.filter(r=>r.result_status==='void').length;
     const pending=rows.length-wins-losses-voids,graded=wins+losses;
+    const calibrated=rows.filter(r=>['won','lost'].includes(r.result_status)&&r.probability!==null&&r.probability!==undefined&&Number.isFinite(Number(r.probability))&&Number(r.probability)>=0&&Number(r.probability)<=1);
+    const brier=calibrated.length?calibrated.reduce((sum,r)=>{const error=Number(r.probability)-(r.result_status==='won'?1:0);return sum+error*error;},0)/calibrated.length:null;
+    $('anaBrier').textContent=brier===null?'—':brier.toFixed(3);
+    $('anaBrierNote').textContent=calibrated.length.toLocaleString('en-KE')+' graded picks with probabilities · lower is better';
     $('anaPicks').textContent=rows.length.toLocaleString('en-KE');
     $('anaWins').textContent=wins.toLocaleString('en-KE');
     $('anaLosses').textContent=losses.toLocaleString('en-KE');
@@ -213,14 +217,17 @@
     $('anaPending').textContent=pending.toLocaleString('en-KE');
     $('anaHitRate').textContent=graded?(wins/graded*100).toFixed(1)+'%':'—';
     $('anaHitRateNote').textContent=graded?graded.toLocaleString('en-KE')+' graded · '+wins+'W / '+losses+'L':'No graded picks yet';
-    const marketsMap={};rows.forEach(r=>{const k=r.market_key||'unknown';(marketsMap[k]??={w:0,l:0,p:0}).w+=r.result_status==='won'?1:0;if(r.result_status==='lost')marketsMap[k].l++;else if(!['won','lost'].includes(r.result_status))marketsMap[k].p++;});
-    $('marketAnalytics').innerHTML=Object.entries(marketsMap).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l)).map(([k,v])=>{const n=v.w+v.l,rate=n?v.w/n*100:0;return '<div class="ops-bar-row"><div><strong>'+esc(markets.find(m=>m[0]===k)?.[1]||k)+'</strong><small>'+v.w+' wins · '+v.l+' losses · '+v.p+' pending/void</small></div><div class="ops-bar"><i style="width:'+rate+'%"></i></div><b>'+ (n?rate.toFixed(1)+'%':'—')+'</b></div>';}).join('')||'No prediction history yet.';
+    const marketsMap={};rows.forEach(r=>{const k=r.market_key||'unknown';(marketsMap[k]??={w:0,l:0,p:0,brierSum:0,brierN:0}).w+=r.result_status==='won'?1:0;if(r.result_status==='lost')marketsMap[k].l++;else if(!['won','lost'].includes(r.result_status))marketsMap[k].p++;if(['won','lost'].includes(r.result_status)&&r.probability!==null&&r.probability!==undefined&&Number.isFinite(Number(r.probability))&&Number(r.probability)>=0&&Number(r.probability)<=1){const error=Number(r.probability)-(r.result_status==='won'?1:0);marketsMap[k].brierSum+=error*error;marketsMap[k].brierN++;}});
+    $('marketAnalytics').innerHTML=Object.entries(marketsMap).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l)).map(([k,v])=>{const n=v.w+v.l,rate=n?v.w/n*100:0,brierText=v.brierN?' · Brier '+(v.brierSum/v.brierN).toFixed(3):'';return '<div class="ops-bar-row"><div><strong>'+esc(markets.find(m=>m[0]===k)?.[1]||k)+'</strong><small>'+v.w+' wins · '+v.l+' losses · '+v.p+' pending/void'+brierText+'</small></div><div class="ops-bar"><i style="width:'+rate+'%"></i></div><b>'+ (n?rate.toFixed(1)+'%':'—')+'</b></div>';}).join('')||'No prediction history yet.';
     const leagueMap={};rows.forEach(r=>{const k=r.league||'Unspecified';(leagueMap[k]??={w:0,l:0}).w+=r.result_status==='won'?1:0;if(r.result_status==='lost')leagueMap[k].l++;});
     $('leagueAnalytics').innerHTML=Object.entries(leagueMap).sort((a,b)=>(b[1].w+b[1].l)-(a[1].w+a[1].l)).slice(0,12).map(([k,v])=>'<div class="ops-list-row"><span>'+esc(k)+'</span><b>'+(v.w+v.l?(v.w/(v.w+v.l)*100).toFixed(1)+'%':'Not enough settled data')+'</b></div>').join('')||'No league data.';
     const settled=rows.filter(r=>['won','lost'].includes(r.result_status));
     const bins=[['0–49%',0,49],['50–59%',50,59],['60–69%',60,69],['70–79%',70,79],['80–89%',80,89],['90–100%',90,100]];
     $('confidenceAnalytics').innerHTML=bins.map(([label,min,max])=>{const group=settled.filter(r=>Number(r.confidence)>=min&&Number(r.confidence)<=max),w=group.filter(r=>r.result_status==='won').length;return '<div class="ops-list-row"><span>'+label+' · '+group.length+' settled</span><b>'+(group.length?(w/group.length*100).toFixed(1)+'%':'—')+'</b></div>';}).join('');
-    $('analyticsStatus').textContent='Calculated from '+rows.length.toLocaleString('en-KE')+' past-kickoff picks, matching the public archive. Hit rate = wins ÷ (wins + losses); void and pending excluded.';
+    const reliabilityBins=Array.from({length:10},(_,i)=>({low:i/10,high:(i+1)/10,rows:[]}));
+    calibrated.forEach(r=>{const bin=Math.min(9,Math.floor(Number(r.probability)*10));reliabilityBins[bin].rows.push(r);});
+    $('probabilityCalibration').innerHTML=reliabilityBins.filter(bin=>bin.rows.length).map(bin=>{const predicted=bin.rows.reduce((sum,r)=>sum+Number(r.probability),0)/bin.rows.length,observed=bin.rows.filter(r=>r.result_status==='won').length/bin.rows.length,gap=(observed-predicted)*100;return '<div class="ops-list-row"><span>'+(Math.round(bin.low*100))+'–'+(Math.round(bin.high*100))+'% · n='+bin.rows.length+' · predicted '+(predicted*100).toFixed(1)+'%</span><b>Observed '+(observed*100).toFixed(1)+'% · '+(gap>=0?'+':'')+gap.toFixed(1)+'pp</b></div>';}).join('')||'No settled picks with valid stored probabilities yet.';
+    $('analyticsStatus').textContent='Calculated from '+rows.length.toLocaleString('en-KE')+' past-kickoff picks, matching the public archive. Hit rate = wins ÷ (wins + losses); Brier score and probability reliability use '+calibrated.length.toLocaleString('en-KE')+' settled picks with valid model probabilities. Void and pending excluded.';
   }
   window.refreshAdminPerformance=loadAnalytics;
   async function loadFixtureIntel(){
