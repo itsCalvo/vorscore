@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: overduePicks, error: overdueError } = await db.from("daily_prediction_picks")
       .select("fixture_slug,kickoff_at").eq("result_status", "pending")
-      .lt("kickoff_at", now.toISOString()).not("fixture_slug", "is", null).limit(5000);
+      .lt("kickoff_at", now.toISOString()).not("fixture_slug", "is", null).order("kickoff_at", { ascending: true }).limit(5000);
     if (overdueError) throw overdueError;
     const overdueSlugs = [...new Set((overduePicks || []).map((pick: any) => pick.fixture_slug).filter(Boolean))] as string[];
 
@@ -114,10 +114,11 @@ Deno.serve(async (req: Request) => {
       fixture.result_status !== "finished" || fixture.home_score === null || fixture.away_score === null
     );
     const allowedDates = new Set(fixtureRows.map((fixture: any) => fixture.match_date).filter(Boolean));
-    // Reserve room for the 99-request full fixture refresh. Results ingestion gets
-    // at most the remaining 76 requests from the shared 175-request daily budget.
+    // The daily budget is shared with the 99-request full fixture refresh.
+    // Two results passes run daily (early morning and evening), each capped at 38.
+    // Together they reserve at most 76 results calls + 99 fixture calls = 175/day.
     // Overdue-pick leagues always take priority; archive leagues rotate daily.
-    const MAX_RESULT_REQUESTS_PER_RUN = 76;
+    const MAX_RESULT_REQUESTS_PER_RUN = 38;
     const priorityLeagues = [...new Set(
       unresolvedBacklogRows.map((fixture: any) => fixture.league_code).filter(Boolean)
     )] as string[];
