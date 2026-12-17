@@ -569,3 +569,11 @@
 /* Keep the hero disclaimer below the pick card instead of under it */
 .hero-showcase{flex-direction:column}
 .hero-sport-foot{position:relative;z-index:2;align-self:stretch;margin:0 8px 8px;padding:6px 8px;text-align:center;line-height:1.5;color:#b7c7d7;background:#07111dd9;border-radius:8px}
+
+/* Fixture lifecycle is separate from prediction settlement. */
+.match-status{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:850;letter-spacing:.035em;white-space:nowrap;border:1px solid transparent}
+.match-status-pending{color:#e9c35d;background:#e9c35d12;border-color:#e9c35d30}
+.match-status-live{color:#ff8585;background:#ff77771a;border-color:#ff777744;animation:fixturePulse 1.5s infinite}
+.match-status-finished{color:#55d6a4;background:#39d98a12;border-color:#39d98a30}
+.match-status-exception{color:#c0a0ff;background:#a78bfa16;border-color:#a78bfa38}
+@keyframes fixturePulse{50%{opacity:.62}}
