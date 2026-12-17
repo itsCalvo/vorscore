@@ -11,7 +11,7 @@ const normalizedCode=v=>String(v??"").trim().toLowerCase().replace(/[ -]+/g,"_")
 async function loadFixtureStatuses(groups){
  const slugs=[...new Set((groups||[]).flatMap(g=>g.picks||[]).map(p=>p.slug).filter(Boolean))];
  fixtureStatusMap=new Map();
- if(!slugs.length||!window.supabaseClient?.from)return;
+ if(!slugs.length||typeof supabaseClient==="undefined"||!supabaseClient?.from)return;
  for(let i=0;i<slugs.length;i+=150){try{const {data,error}=await supabaseClient.from("football_charts_matches").select("slug,status,result_status,home_score,away_score").in("slug",slugs.slice(i,i+150));if(!error)(data||[]).forEach(row=>fixtureStatusMap.set(row.slug,row));}catch(_e){}}
 }
 function matchStatus(p){
@@ -69,7 +69,7 @@ const marketTabs=$("#marketTabs");
 const marketOrder=["straight-wins","over-1.5","under-1.5","btts","over-2.5","under-2.5","over-3.5","under-3.5"];
 const marketLabels={"straight-wins":"Straight Wins (1X2)","over-1.5":"Over 1.5","under-1.5":"Under 1.5","btts":"Both Teams to Score","over-2.5":"Over 2.5","under-2.5":"Under 2.5","over-3.5":"Over 3.5","under-3.5":"Under 3.5"};
 const ordered=marketOrder.map(id=>groups.find(g=>g.id===id)||{id,label:marketLabels[id],picks:[]});
-const activeId=ordered.some(g=>g.id==="straight-wins")?"straight-wins":(ordered[0]?.id||"");
+const activeId=ordered.some(g=>g.id===activeMarketId)?activeMarketId:(ordered.some(g=>g.id==="straight-wins")?"straight-wins":(ordered[0]?.id||""));
 marketTabs.innerHTML=ordered.map(g=>'<button class="market-tab'+(g.id===activeId?' active':'')+'" type="button" role="tab" aria-selected="'+(g.id===activeId)+'" data-market="'+esc(g.id)+'">'+esc(g.id==="straight-wins"?"Straight Wins (1X2)":g.label)+'</button>').join("");
 marketTabs.querySelectorAll(".market-tab").forEach(button=>button.addEventListener("click",()=>{
  const selected=ordered.find(g=>g.id===button.dataset.market);
