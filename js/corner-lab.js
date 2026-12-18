@@ -8,13 +8,21 @@ const walk=(obj,fn,path="",depth=0)=>{if(!obj||typeof obj!=="object"||depth>7)re
 function findCornerStats(obj){
  let home=null,away=null,paths=[];
  walk(obj,(key,value,path)=>{
-  const k=norm(key);
-  if(!k.includes("corner"))return;
+  const k=norm(key),p=norm(path);
+  if(k.includes("corner")&&value&&typeof value==="object"&&!Array.isArray(value)){
+   const hv=value.home??value.home_team??value.homeTeam??value.team1??value.local;
+   const av=value.away??value.away_team??value.awayTeam??value.team2??value.visitor;
+   if(numeric(hv)!==null&&home===null){home=numeric(hv);paths.push(path+".home = "+home);}
+   if(numeric(av)!==null&&away===null){away=numeric(av);paths.push(path+".away = "+away);}
+  }
   const n=numeric(value);if(n===null)return;
-  paths.push(path+" = "+n);
-  const p=norm(path);
-  const isHome=/(home|hometeam|local|team1)/.test(p),isAway=/(away|awayteam|visitor|team2)/.test(p);
-  if(isHome&&home===null)home=n;if(isAway&&away===null)away=n;
+  if(k.includes("corner")){
+   paths.push(path+" = "+n);
+   if(/(home|hometeam|local|team1)/.test(p)&&home===null)home=n;
+   if(/(away|awayteam|visitor|team2)/.test(p)&&away===null)away=n;
+  }
+  if((k==="home"||k==="hometeam"||k==="local"||k==="team1")&&/(corner|statistics|stats)/.test(p)&&home===null)home=n;
+  if((k==="away"||k==="awayteam"||k==="visitor"||k==="team2")&&/(corner|statistics|stats)/.test(p)&&away===null)away=n;
  });
  // Handle common nested stats.home.corners / stats.away.corners shapes.
  const stats=obj?.stats||obj?.statistics||obj?.team_stats||obj?.teamStats||{};
@@ -44,7 +52,7 @@ function render(rows){const body=$("results");if(!rows.length){body.innerHTML='<
 body.innerHTML=rows.map(r=>'<tr><td>'+esc(r.home)+' <small>vs '+esc(r.away)+'</small></td><td>'+esc(r.date)+'</td><td>'+esc(r.score)+'</td><td class="lab-num">'+(r.homeCorners===null?'—':r.homeCorners)+'</td><td class="lab-num">'+(r.awayCorners===null?'—':r.awayCorners)+'</td><td class="lab-num">'+(r.total===null?'—':r.total)+'</td><td class="'+(r.total===null?'lab-miss':'lab-good')+'">'+(r.error?'Fetch failed':r.total===null?'Corner data incomplete':'Corners found')+'</td></tr>').join("");}
 function quality(lines){$("quality").innerHTML=lines.map(x=>'<div class="quality-item">'+x+'</div>').join("");}
 function csv(){const headers=["home_team","away_team","date","score","home_corners","away_corners","total_corners","match_url","status"];const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';return [headers.join(","),...auditRows.map(r=>[r.home,r.away,r.date,r.score,r.homeCorners,r.awayCorners,r.total,r.url,r.error?"fetch_failed":r.total===null?"missing":"found"].map(quote).join(","))].join("\n");}
-$("download").addEventListener("click",()=>{if(!auditRows.length)return;const blob=new Blob([csv()],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="vorscore-corner-audit.csv";a.click();URL.revokeObjectURL(a.href);});
+$("download").addEventListener("click",()=>{if(!auditRows.length)return;const blob=new Blob([csv()],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="vorscore-corner-audit-"+($("season").value.trim().replace(/[^a-z0-9-]/gi,"-")||"season")+".csv";a.click();URL.revokeObjectURL(a.href);});
 $("run").addEventListener("click",async()=>{
  const button=$("run");button.disabled=true;$("download").disabled=true;$("status").className="lab-status";$("status").textContent="Fetching season results…";$("results").innerHTML='<tr><td colspan="7" class="lab-empty">Loading match records…</td></tr>';
  $("mLoaded").textContent=$("mFound").textContent=$("mCoverage").textContent=$("mMissing").textContent="—";auditRows=[];
@@ -67,7 +75,7 @@ $("run").addEventListener("click",async()=>{
   render(auditRows);$("download").disabled=!auditRows.length;
   const noLinks=prepared.filter(x=>!x.url).length;
   const fieldPaths=[...new Set(auditRows.flatMap(r=>r.paths||[]))].slice(0,8);
-  quality(["<strong>Season records:</strong> "+matches.length+" returned; "+chosen.length+" sampled.","<strong>Individual match requests:</strong> "+loaded+" succeeded; "+(auditRows.length-loaded)+" failed.","<strong>Corner coverage:</strong> "+found+" complete records out of "+auditRows.length+" sampled ("+coverage.toFixed(1)+"%).","<strong>Missing match URLs:</strong> "+noLinks+".","<strong>Detected corner fields:</strong> "+(fieldPaths.length?fieldPaths.map(esc).join(" · "):"No numeric corner fields detected in the inspected sample."),"<strong>Important:</strong> this is a sample, not a league-wide coverage estimate. Repeat across seasons and competitions before making a decision."]);
+  quality(["<strong>Season reference:</strong> "+esc(season||"Not specified")+" (label only; Cornerflick season.json endpoint is used as published).","<strong>Season records:</strong> "+matches.length+" returned; "+chosen.length+" sampled.","<strong>Individual match requests:</strong> "+loaded+" succeeded; "+(auditRows.length-loaded)+" failed.","<strong>Corner coverage:</strong> "+found+" complete records out of "+auditRows.length+" sampled ("+coverage.toFixed(1)+"%).","<strong>Missing match URLs:</strong> "+noLinks+".","<strong>Detected corner fields:</strong> "+(fieldPaths.length?fieldPaths.map(esc).join(" · "):"No numeric corner fields detected in the inspected sample."),"<strong>Important:</strong> this is a sample, not a league-wide coverage estimate. Repeat across seasons and competitions before making a decision."]);
   $("status").className="lab-status "+(found?"success":"error");$("status").textContent="Inspection complete. "+found+" of "+auditRows.length+" sampled matches contain both home and away corner counts.";
  }catch(e){$("status").className="lab-status error";$("status").textContent="Test failed: "+String(e.message||e)+". The browser may block cross-origin requests; if so, we will move fetching behind a server-side function.";quality(["<strong>Test error:</strong> "+esc(e.message||e),"Check the competition slug and season, then inspect the raw response if one was returned."]);$("results").innerHTML='<tr><td colspan="7" class="lab-empty">No usable data returned.</td></tr>';}
  finally{button.disabled=false;}
