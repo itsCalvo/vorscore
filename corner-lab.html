@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111d">
+<title>Corner Lab — VorScore</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="football-charts.css">
+<link rel="stylesheet" href="corner-lab.css">
+</head>
+<body>
+<div class="app-shell">
+<header class="top-nav">
+<a class="brand" href="index.html"><span class="brand-mark">V</span>Vor<span>Score</span></a>
+<div class="lab-nav"><span class="lab-chip">EXPERIMENTAL</span><a href="admin/">Admin</a><a href="index.html">Main site ↗</a></div>
+</header>
+<main>
+<section class="lab-hero">
+<p class="eyebrow">VORSCORE / DATA RESEARCH</p>
+<h1>Corner <em>Lab.</em></h1>
+<p>Test Cornerflick's published match data before it touches the production prediction engine. This page is isolated from the main picks and does not write to Supabase.</p>
+<div class="lab-warning"><strong>Research only</strong><span>Corner counts are extracted only when explicitly present. Missing values stay missing — never converted to zero. No probabilities or betting recommendations are generated here.</span></div>
+</section>
+<section class="lab-panel">
+<div class="lab-panel-head"><div><p class="eyebrow">01 / SOURCE CONFIGURATION</p><h2>Choose a competition and season</h2></div><span class="lab-source">Cornerflick · Public JSON/CSV</span></div>
+<div class="lab-controls">
+<label>Competition slug<input id="competition" value="premier-league" autocomplete="off" spellcheck="false"></label>
+<label>Season<input id="season" value="2026-2027" autocomplete="off" spellcheck="false"></label>
+<label>Matches to inspect<select id="sample"><option value="10">10 matches</option><option value="20" selected>20 matches</option><option value="40">40 matches</option><option value="60">60 matches</option></select></label>
+<button id="run" type="button">Fetch & inspect <span>→</span></button>
+</div>
+<div class="lab-custom"><label>Or paste a season JSON URL<input id="customUrl" placeholder="https://cornerflick.com/football/leagues/.../results/season.json"></label></div>
+<div id="status" class="lab-status" role="status">Ready. Run a sample to check source access and corner coverage.</div>
+</section>
+<section class="lab-metrics" aria-live="polite">
+<div class="lab-metric"><span>Matches loaded</span><strong id="mLoaded">—</strong></div>
+<div class="lab-metric"><span>Corner data found</span><strong id="mFound">—</strong></div>
+<div class="lab-metric"><span>Coverage</span><strong id="mCoverage">—</strong></div>
+<div class="lab-metric"><span>Missing / failed</span><strong id="mMissing">—</strong></div>
+</section>
+<section class="lab-panel">
+<div class="lab-panel-head"><div><p class="eyebrow">02 / MATCH-LEVEL AUDIT</p><h2>Extracted corner statistics</h2><p class="lab-muted">Home and away counts are shown separately. Total corners are calculated only when both values exist.</p></div><button id="download" class="lab-secondary" type="button" disabled>Export CSV ↓</button></div>
+<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Match</th><th>Date</th><th>Score</th><th>Home corners</th><th>Away corners</th><th>Total</th><th>Data status</th></tr></thead><tbody id="results"><tr><td colspan="7" class="lab-empty">No data loaded yet.</td></tr></tbody></table></div>
+</section>
+<section class="lab-panel">
+<div class="lab-panel-head"><div><p class="eyebrow">03 / DATA QUALITY</p><h2>Source inspection</h2></div></div>
+<div id="quality" class="lab-quality">Run a test to see the source response, detected fields and coverage warnings.</div>
+<details class="lab-raw"><summary>View raw season response sample</summary><pre id="raw">No response yet.</pre></details>
+</section>
+<section class="lab-next">
+<strong>Decision gate</strong>
+<p>We will not connect this source to the main page until coverage, match mapping, historical depth and data consistency have been measured across several competitions.</p>
+<p class="lab-credit">Data by <a href="https://cornerflick.com/data" target="_blank" rel="noopener">Cornerflick</a> · CC BY 4.0. Source credit required.</p>
+</section>
+</main>
+<footer class="footer"><div>© <span id="year"></span> VorScore · Corner Lab</div><div>Isolated experiment · No production writes</div></footer>
+</div>
+<script src="js/corner-lab.js?v=1"></script>
+</body></html>
