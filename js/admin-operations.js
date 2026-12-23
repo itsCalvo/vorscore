@@ -378,14 +378,15 @@
   async function runOpsAlerts(){
     const checks=[];
     const date=today();
-    const [fixtures,acc]=await Promise.all([
+    const [fixtures,acc,vipAcc]=await Promise.all([
       supabaseClient.from('football_charts_matches').select('slug,kickoff_at,home_team,away_team').eq('match_date',date),
-      supabaseClient.from('daily_accumulators').select('id,product_key,selections,publication_status').eq('prediction_date',date)
+      supabaseClient.from('daily_accumulators').select('id,product_key,selections,publication_status').eq('prediction_date',date),
+      supabaseClient.from('daily_accumulators').select('id,prediction_date,product_key,selections,result_status').eq('audience','vip').eq('publication_status','published').in('product_key',['vip_doubles','vip_rollover']).in('result_status',['pending','won','lost','void'])
     ]);
     let board=null,boardError=null;
     try{board=await fetchDailyPicksStatus();}catch(error){boardError=error;}
-    if(fixtures.error||acc.error||boardError){
-      $('opsAlerts').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Operational checks failed</strong><small>'+esc((fixtures.error||acc.error||boardError).message)+'</small></div></div>';
+    if(fixtures.error||acc.error||vipAcc.error||boardError){
+      $('opsAlerts').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Operational checks failed</strong><small>'+esc((fixtures.error||acc.error||vipAcc.error||boardError).message)+'</small></div></div>';
       return;
     }
     const ps=board.picks||[],fs=fixtures.data||[],as=acc.data||[],stats=board.stats||{};
@@ -396,6 +397,28 @@
     checks.push(['Displayed picks have kickoff times',ps.every(p=>p.kickoff_at),'Missing kickoff times need review.']);
     checks.push(['Football Charts fixture cache available',fs.length>0,fs.length+' cached fixtures for today.']);
     checks.push(['Free accumulator published',as.some(a=>['high_five','super_10'].includes(a.product_key)&&a.publication_status==='published'),'Odds Five / Odds Ten publication check.']);
+    const vipRows=vipAcc.data||[];
+    const vipSlugs=[...new Set(vipRows.flatMap(a=>(Array.isArray(a.selections)?a.selections:[]).map(l=>l.fixture_slug).filter(Boolean)))];
+    let vipMatches=[];
+    if(vipSlugs.length){
+      const vm=await supabaseClient.from('football_charts_matches').select('slug,result_status,home_score,away_score').in('slug',vipSlugs).limit(2000);
+      if(vm.error)throw vm.error;
+      vipMatches=vm.data||[];
+    }
+    const vipMatchMap=new Map(vipMatches.map(m=>[m.slug,m]));
+    const vipPending=vipRows.filter(a=>a.result_status==='pending');
+    const vipFinishedUnwritten=vipPending.reduce((n,a)=>n+(Array.isArray(a.selections)?a.selections:[]).filter(l=>{
+      const m=vipMatchMap.get(l.fixture_slug);
+      return m?.result_status==='finished'&&m.home_score!==null&&m.away_score!==null&&!['won','lost','void'].includes(String(l.result_status||'').toLowerCase());
+    }).length,0);
+    const vipTicketMismatch=vipPending.filter(a=>{
+      const legs=Array.isArray(a.selections)?a.selections:[];
+      return legs.length>0&&legs.every(l=>['won','lost','void'].includes(String(l.result_status||'').toLowerCase()));
+    }).length;
+    const vipMissingLinks=vipPending.reduce((n,a)=>n+(Array.isArray(a.selections)?a.selections:[]).filter(l=>!l.fixture_slug).length,0);
+    checks.push(['VIP finished-leg reconciliation',vipFinishedUnwritten===0,vipFinishedUnwritten+' finished VIP legs still lack a saved leg result; '+vipPending.length+' VIP tickets remain pending.']);
+    checks.push(['VIP ticket-level settlement',vipTicketMismatch===0,vipTicketMismatch+' pending VIP tickets already have every leg marked won/lost/void.']);
+    checks.push(['VIP fixture references',vipMissingLinks===0,vipMissingLinks+' pending VIP legs have no fixture slug.']);
     $('opsAlerts').innerHTML=checks.map(c=>'<div class="ops-check"><b class="'+(c[1]?'good':'bad')+'">'+(c[1]?'✓':'!')+'</b><div><strong>'+esc(c[0])+'</strong><small>'+esc(c[2])+'</small></div><span class="ops-muted">'+(c[1]?'OK':'ACTION')+'</span></div>').join('');
     $('opsAlertStatus').textContent='Checks run at '+new Date().toLocaleTimeString('en-KE',{timeZone:TZ})+' EAT. These checks are on-demand; cron schedules separately handle publishing and settlement. Telegram delivery must be confirmed from the publisher response, not cron status alone.';
   }
