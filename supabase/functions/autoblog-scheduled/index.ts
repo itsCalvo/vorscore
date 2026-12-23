@@ -279,8 +279,10 @@ Deno.serve(async (req: Request) => {
       try { return new URL(String(item.url || "")).hostname.replace(/^www\./, "").toLowerCase(); }
       catch { return ""; }
     }).filter(Boolean));
+    const supportedSportsStory = !/\b(american football|college football|nfl|quarterback|transfer portal|ncaa)\b/i.test(topic);
     const liveStoryPublishEligible = Boolean(
       liveStory &&
+      supportedSportsStory &&
       liveSourceDomains.size >= 2 &&
       (liveStory.sourceLinks || []).length >= 2 &&
       Date.now() - Number(liveStory.latest || 0) <= 36 * 60 * 60 * 1000
