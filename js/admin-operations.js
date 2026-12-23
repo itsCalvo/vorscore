@@ -381,7 +381,7 @@
     const [fixtures,acc,vipAcc]=await Promise.all([
       supabaseClient.from('football_charts_matches').select('slug,kickoff_at,home_team,away_team').eq('match_date',date),
       supabaseClient.from('daily_accumulators').select('id,product_key,selections,publication_status').eq('prediction_date',date),
-      supabaseClient.from('daily_accumulators').select('id,prediction_date,product_key,selections,result_status').eq('audience','vip').eq('publication_status','published').in('product_key',['vip_doubles','vip_rollover']).in('result_status',['pending','won','lost','void'])
+      supabaseClient.from('daily_accumulators').select('id,prediction_date,product_key,selections,result_status').eq('audience','vip').eq('publication_status','published').in('product_key',['vip_doubles','vip_rollover'])
     ]);
     let board=null,boardError=null;
     try{board=await fetchDailyPicksStatus();}catch(error){boardError=error;}
@@ -401,7 +401,7 @@
     const vipSlugs=[...new Set(vipRows.flatMap(a=>(Array.isArray(a.selections)?a.selections:[]).map(l=>l.fixture_slug).filter(Boolean)))];
     let vipMatches=[];
     if(vipSlugs.length){
-      const vm=await supabaseClient.from('football_charts_matches').select('slug,result_status,home_score,away_score').in('slug',vipSlugs).limit(2000);
+      const vm=await supabaseClient.from('football_charts_matches').select('slug,result_status,home_score,away_score,home_team,away_team').in('slug',vipSlugs).limit(2000);
       if(vm.error)throw vm.error;
       vipMatches=vm.data||[];
     }
@@ -419,6 +419,38 @@
     checks.push(['VIP finished-leg reconciliation',vipFinishedUnwritten===0,vipFinishedUnwritten+' finished VIP legs still lack a saved leg result; '+vipPending.length+' VIP tickets remain pending.']);
     checks.push(['VIP ticket-level settlement',vipTicketMismatch===0,vipTicketMismatch+' pending VIP tickets already have every leg marked won/lost/void.']);
     checks.push(['VIP fixture references',vipMissingLinks===0,vipMissingLinks+' pending VIP legs have no fixture slug.']);
+    let vipOutcomeMismatches=0,vipScoreMismatches=0,vipIdentityMismatches=0,vipTicketMismatches=0,vipSettledWithoutFinal=0;
+    for(const ticket of vipRows){
+      const legs=Array.isArray(ticket.selections)?ticket.selections:[];
+      const states=[];
+      for(const leg of legs){
+        const state=String(leg.result_status||'pending').toLowerCase();states.push(state);
+        const match=vipMatchMap.get(leg.fixture_slug);
+        if(!match)continue;
+        const settled=['won','lost','void'].includes(state);
+        if(settled&&match.result_status!=='finished')vipOutcomeMismatches++;
+        if(settled&&state!=='void'&&(match.home_score===null||match.away_score===null))vipSettledWithoutFinal++;
+        if(settled&&state!=='void'&&match.home_score!==null&&match.away_score!==null){
+          if(Number(leg.final_home_score)!==Number(match.home_score)||Number(leg.final_away_score)!==Number(match.away_score))vipScoreMismatches++;
+          const norm=v=>String(v||'').trim().toLowerCase();
+          if(norm(leg.home_team)!==norm(match.home_team)||norm(leg.away_team)!==norm(match.away_team))vipIdentityMismatches++;
+          let expected=null;
+          const market=String(leg.market_key||leg.market||'').toLowerCase(),selection=String(leg.selection||'').toUpperCase();
+          if(market==='straight-wins'||market==='1x2'){
+            const actual=Number(match.home_score)>Number(match.away_score)?'HOME':Number(match.away_score)>Number(match.home_score)?'AWAY':'DRAW';
+            if(['HOME','AWAY','DRAW'].includes(selection))expected=selection===actual?'won':'lost';
+          }else if(market==='over-1.5'&&selection==='OVER_1_5')expected=Number(match.home_score)+Number(match.away_score)>1?'won':'lost';
+          if(expected&&state!==expected)vipOutcomeMismatches++;
+        }
+      }
+      const hasLoss=states.includes('lost'),unresolved=states.some(s=>!['won','lost','void'].includes(s));
+      const expectedTicket=hasLoss?'lost':unresolved?'pending':states.length&&states.every(s=>s==='void')?'void':'won';
+      if(ticket.result_status!==expectedTicket)vipTicketMismatches++;
+    }
+    checks.push(['VIP historical selection outcomes',vipOutcomeMismatches===0,vipOutcomeMismatches+' settled legs disagree with fixture result/status or recomputed market outcome.']);
+    checks.push(['VIP historical score reconciliation',vipScoreMismatches===0,vipScoreMismatches+' settled legs have stored scores different from the fixture feed; '+vipSettledWithoutFinal+' settled legs lack a final fixture score.']);
+    checks.push(['VIP fixture identity',vipIdentityMismatches===0,vipIdentityMismatches+' settled legs have team names inconsistent with their linked fixture.']);
+    checks.push(['VIP ticket-level result reconciliation',vipTicketMismatches===0,vipTicketMismatches+' ticket statuses disagree with the outcomes of their selections.']);
     $('opsAlerts').innerHTML=checks.map(c=>'<div class="ops-check"><b class="'+(c[1]?'good':'bad')+'">'+(c[1]?'✓':'!')+'</b><div><strong>'+esc(c[0])+'</strong><small>'+esc(c[2])+'</small></div><span class="ops-muted">'+(c[1]?'OK':'ACTION')+'</span></div>').join('');
     $('opsAlertStatus').textContent='Checks run at '+new Date().toLocaleTimeString('en-KE',{timeZone:TZ})+' EAT. These checks are on-demand; cron schedules separately handle publishing and settlement. Telegram delivery must be confirmed from the publisher response, not cron status alone.';
   }
