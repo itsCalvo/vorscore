@@ -401,7 +401,7 @@
     const vipSlugs=[...new Set(vipRows.flatMap(a=>(Array.isArray(a.selections)?a.selections:[]).map(l=>l.fixture_slug).filter(Boolean)))];
     let vipMatches=[];
     if(vipSlugs.length){
-      const vm=await supabaseClient.from('football_charts_matches').select('slug,result_status,home_score,away_score,home_team,away_team').in('slug',vipSlugs).limit(2000);
+      const vm=await supabaseClient.from('football_charts_matches').select('slug,status,result_status,home_score,away_score,home_team,away_team').in('slug',vipSlugs).limit(2000);
       if(vm.error)throw vm.error;
       vipMatches=vm.data||[];
     }
@@ -416,6 +416,17 @@
       return legs.length>0&&legs.every(l=>['won','lost','void'].includes(String(l.result_status||'').toLowerCase()));
     }).length;
     const vipMissingLinks=vipPending.reduce((n,a)=>n+(Array.isArray(a.selections)?a.selections:[]).filter(l=>!l.fixture_slug).length,0);
+    const vipOverdueWithoutFinal=vipRows.reduce((n,a)=>n+(Array.isArray(a.selections)?a.selections:[]).filter(l=>{
+      const kickoff=Date.parse(l.kickoff_at||'');
+      if(!Number.isFinite(kickoff)||kickoff>=Date.now()||['won','lost','void'].includes(String(l.result_status||'').toLowerCase()))return false;
+      const m=vipMatchMap.get(l.fixture_slug);
+      return !m||m.result_status!=='finished'||m.home_score===null||m.away_score===null;
+    }).length,0);
+    const vipStaleOverdue=vipRows.reduce((n,a)=>n+(Array.isArray(a.selections)?a.selections:[]).filter(l=>{
+      const kickoff=Date.parse(l.kickoff_at||'');
+      return Number.isFinite(kickoff)&&kickoff<Date.now()&&!['won','lost','void'].includes(String(l.result_status||'').toLowerCase())&&vipMatchMap.get(l.fixture_slug)?.status==='stale';
+    }).length,0);
+    checks.push(['VIP overdue results backlog',vipOverdueWithoutFinal===0,vipOverdueWithoutFinal+' overdue VIP legs lack verified final scores; '+vipStaleOverdue+' are attached to stale fixtures.']);
     checks.push(['VIP finished-leg reconciliation',vipFinishedUnwritten===0,vipFinishedUnwritten+' finished VIP legs still lack a saved leg result; '+vipPending.length+' VIP tickets remain pending.']);
     checks.push(['VIP ticket-level settlement',vipTicketMismatch===0,vipTicketMismatch+' pending VIP tickets already have every leg marked won/lost/void.']);
     checks.push(['VIP fixture references',vipMissingLinks===0,vipMissingLinks+' pending VIP legs have no fixture slug.']);
