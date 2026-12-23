@@ -229,9 +229,28 @@ Deno.serve(async (req: Request) => {
   const slot=Number(body.slot);
   if (!Number.isInteger(slot) || slot<1 || slot>5) return json({ok:false,error:"slot must be an integer from 1 to 5"},400);
   const localDate = new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const {data:claim,error:claimError}=await supabase.from("autoblog_runs").insert({run_date:localDate,slot,status:"running"}).select("id").single();
-  if (claimError?.code==="23505") return json({ok:true,skipped:true,reason:"This daily slot has already run",date:localDate,slot});
-  if (claimError || !claim) return json({ok:false,error:"Could not claim automation slot: "+(claimError?.message||"unknown")},500);
+  let claim:any=null;
+  const inserted=await supabase.from("autoblog_runs").insert({run_date:localDate,slot,status:"running"}).select("id").single();
+  claim=inserted.data;
+  let retrying=false;
+  if(inserted.error?.code==="23505"){
+    const prior=await supabase.from("autoblog_runs").select("id,status,started_at").eq("run_date",localDate).eq("slot",slot).maybeSingle();
+    if(prior.error)return json({ok:false,error:"Could not inspect previous automation attempt."},500);
+    const staleRunning=prior.data?.status==="running"&&Date.now()-(Date.parse(prior.data.started_at||"")||Date.now())>30*60*1000;
+    if(prior.data&&(prior.data.status==="failed"||staleRunning)){
+      let reclaim=supabase.from("autoblog_runs").update({
+        status:"running",topic:null,post_id:null,image_url:null,error:null,
+        started_at:new Date().toISOString(),finished_at:null
+      }).eq("id",prior.data.id).eq("status",prior.data.status);
+      if(staleRunning)reclaim=reclaim.eq("started_at",prior.data.started_at);
+      const retried=await reclaim.select("id").maybeSingle();
+      if(retried.error)return json({ok:false,error:"Could not reclaim failed automation slot."},500);
+      claim=retried.data;retrying=Boolean(claim);
+    }
+    if(!claim)return json({ok:true,skipped:true,reason:"This daily slot has already completed or is currently running",date:localDate,slot});
+  }else if(inserted.error||!claim){
+    return json({ok:false,error:"Could not claim automation slot: "+(inserted.error?.message||"unknown")},500);
+  }
 
   const topicIndex = ((Math.floor(Date.parse(localDate+"T00:00:00Z")/86400000)*5 + slot - 1) % TOPICS.length);
   let [topic,category]=TOPICS[topicIndex];
@@ -252,8 +271,21 @@ Deno.serve(async (req: Request) => {
     if (lookupError) throw new Error("Could not check article URL uniqueness");
     const used=new Set((existing||[]).map((r:any)=>r.slug));
     let slug=base,suffix=2; while(used.has(slug)) slug=base+"-"+suffix++;
-    // Live news always enters the editorial queue; it is never auto-published.
-    const published = Boolean(image) && !liveStory;
+    // Images are optional: blog.js renders a branded cover when no licensed image is available.
+    // Evergreen articles publish after passing generation, structure, length and duplicate checks.
+    // Live news auto-publishes only when at least two independent publisher domains corroborate it
+    // and the underlying coverage is still within the candidate freshness window.
+    const liveSourceDomains = new Set((liveStory?.sourceLinks || []).map((item:any) => {
+      try { return new URL(String(item.url || "")).hostname.replace(/^www\./, "").toLowerCase(); }
+      catch { return ""; }
+    }).filter(Boolean));
+    const liveStoryPublishEligible = Boolean(
+      liveStory &&
+      liveSourceDomains.size >= 2 &&
+      (liveStory.sourceLinks || []).length >= 2 &&
+      Date.now() - Number(liveStory.latest || 0) <= 36 * 60 * 60 * 1000
+    );
+    const published = liveStory ? liveStoryPublishEligible : true;
     const now=new Date().toISOString();
     const post:any={
       title,slug,excerpt,content:String(article.content).trim(),
@@ -273,11 +305,11 @@ Deno.serve(async (req: Request) => {
     if(saveError) throw new Error("Article save failed: "+saveError.message);
     await supabase.from("autoblog_runs").update({
       status:published?"published":"draft",topic,post_id:saved.id,image_url:image?.url||null,
-      error:published?null:(liveStory?"Live story held for mandatory editorial review. Verify claims against the linked independent sources and confirm the cover image before publishing.":(!image?"No suitable sport-matched openly licensed cover image found; saved as draft for review.":null)),
+      error:published?null:(liveStory?"Live story held because its independent-source or freshness checks did not pass.":null),
       finished_at:new Date().toISOString()
     }).eq("id",claim.id);
     if(liveStory){await supabase.from("autoblog_story_candidates").update({status:"used",used_at:new Date().toISOString()}).in("id",liveStory.items.map((x:any)=>x.id));}
-    return json({ok:true,date:localDate,slot,topic,story_type:liveStory?.storyType||"evergreen",source_count:liveStory?.sourceCount||0,trend_score:liveStory?.trendScore||0,word_count:wordCount,model,post:saved,image:image?{source:image.source,license:image.license,artist:image.artist}:null,published});
+    return json({ok:true,date:localDate,slot,retrying,topic,story_type:liveStory?.storyType||"evergreen",source_count:liveStory?.sourceCount||0,trend_score:liveStory?.trendScore||0,word_count:wordCount,model,post:saved,image:image?{source:image.source,license:image.license,artist:image.artist}:null,published});
   } catch(error) {
     const message=error instanceof Error?error.message:"Autoblog run failed";
     if(liveStory){await supabase.from("autoblog_story_candidates").update({status:"rejected"}).in("id",liveStory.items.map((x:any)=>x.id));}
