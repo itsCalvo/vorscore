@@ -307,11 +307,17 @@
     }
     if(!confirm('Verify final score '+home+'–'+away+' for '+button.dataset.fixture+'? This will allow the scheduled settlement job to grade linked picks and accumulators.'))return;
     button.disabled=true;button.textContent='Saving…';
+    const sourceEl=document.querySelector('[data-result-source="'+CSS.escape(slug)+'"]');
+    const sourceUrl=String(sourceEl?.value||'').trim();
+    if(!/^https:\/\//i.test(sourceUrl)){
+      $('settleManualMsg').textContent='Add the HTTPS URL of the result source you checked before saving.';
+      return;
+    }
     const verifiedAt=new Date().toISOString();
     const {error}=await supabaseClient.from('football_charts_matches').update({
       status:'finished',result_status:'finished',home_score:home,away_score:away,
       result_fetched_at:verifiedAt,updated_at:verifiedAt,
-      result_payload:{source:'admin_manual_verification',verified_at:verifiedAt,verified_by:'authenticated_admin'}
+      result_payload:{source:'admin_manual_verification',verified_at:verifiedAt,verified_by:'authenticated_admin',verification_url:sourceUrl,verification_method:'admin_checked_external_source'}
     }).eq('slug',slug);
     if(error){
       $('settleManualMsg').textContent='Score save failed: '+error.message;
@@ -326,11 +332,23 @@
     $('settleMonitorRows').innerHTML='<div class="ops-muted">Checking overdue picks, fixture diagnostics and verified scores…</div>';
     try{
       const now=new Date().toISOString();
-      const {data:picks,error:picksError}=await supabaseClient.from('daily_prediction_picks')
-        .select('id,fixture_slug,kickoff_at,home_team,away_team,result_status')
-        .eq('result_status','pending').lt('kickoff_at',now).limit(2000);
+      const [{data:picks,error:picksError},{data:vipAccumulators,error:vipError}]=await Promise.all([
+        supabaseClient.from('daily_prediction_picks')
+          .select('id,fixture_slug,kickoff_at,home_team,away_team,result_status')
+          .eq('result_status','pending').lt('kickoff_at',now).limit(2000),
+        supabaseClient.from('daily_accumulators')
+          .select('id,prediction_date,product_key,selections,result_status')
+          .eq('audience','vip').eq('publication_status','published')
+          .eq('result_status','pending').in('product_key',['vip_doubles','vip_rollover']).limit(1000)
+      ]);
       if(picksError)throw picksError;
-      const overdue=picks||[],slugs=[...new Set(overdue.map(p=>p.fixture_slug).filter(Boolean))];
+      if(vipError)throw vipError;
+      const overdue=picks||[];
+      const vipLegs=(vipAccumulators||[]).flatMap(a=>(Array.isArray(a.selections)?a.selections:[])
+        .filter(leg=>leg.fixture_slug&&leg.kickoff_at&&Date.parse(leg.kickoff_at)<Date.now()
+          &&!['won','lost','void'].includes(String(leg.result_status||'').toLowerCase()))
+        .map(leg=>({...leg,_ticket_id:a.id,_product_key:a.product_key,_prediction_date:a.prediction_date})));
+      const slugs=[...new Set([...overdue.map(p=>p.fixture_slug),...vipLegs.map(p=>p.fixture_slug)].filter(Boolean))];
       let fixtures=[],diagnostics=[];
       if(slugs.length){
         const [fixtureResult,diagnosticResult]=await Promise.all([
@@ -343,10 +361,12 @@
       }
       const bySlug=new Map(fixtures.map(f=>[f.slug,f])),diagBySlug=new Map(diagnostics.map(d=>[d.fixture_slug,d]));
       const scored=fixtures.filter(f=>f.result_status==='finished'&&Number.isInteger(f.home_score)&&Number.isInteger(f.away_score));
-      const missing=overdue.filter(p=>!p.fixture_slug||!bySlug.has(p.fixture_slug)).length;
+      const missing=overdue.filter(p=>!p.fixture_slug||!bySlug.has(p.fixture_slug)).length
+        +vipLegs.filter(p=>!bySlug.has(p.fixture_slug)).length;
       const waiting=fixtures.filter(f=>f.result_status!=='finished'||f.home_score===null||f.away_score===null);
       $('settleOverduePicks').textContent=String(overdue.length);
       $('settleOverdueFixtures').textContent=String(slugs.length);
+      const vipLegCount=vipLegs.length;
       $('settleScoredFixtures').textContent=String(scored.length);
       $('settleMissingFixtures').textContent=String(missing);
       const oldest=overdue.map(p=>p.kickoff_at).filter(Boolean).sort()[0];
@@ -359,16 +379,18 @@
       $('settleMonitorRows').innerHTML=lines.map(x=>'<div class="ops-check"><b class="'+(x[2]?'good':'bad')+'">'+(x[2]?'✓':'!')+'</b><div><strong>'+esc(x[0])+'</strong><small>'+esc(x[1])+'</small></div><span class="ops-muted">'+(x[2]?'OK':'ACTION')+'</span></div>').join('');
       const cards=waiting.map(f=>{
         const diag=diagBySlug.get(f.slug),linked=overdue.filter(p=>p.fixture_slug===f.slug).length;
+        const vipLinked=vipLegs.filter(p=>p.fixture_slug===f.slug).length;
+        const searchUrl='https://www.google.com/search?q='+encodeURIComponent('"'+f.home_team+'" "'+f.away_team+'" '+f.match_date+' final score');
         const candidates=Array.isArray(diag?.provider_candidates)?diag.provider_candidates:[];
         const summary=candidates.find(x=>x.diagnostic_summary);
         const providerCandidates=candidates.filter(x=>!x.diagnostic_summary);
         const candidateText=providerCandidates.length?providerCandidates.map(x=>(x.home||'?')+' vs '+(x.away||'?')+' · '+(x.date||'date unknown')+(x.same_date?' · date match':' · date mismatch')+' · '+(x.score?x.score.join('–'):'no score')+(x.exact_teams?' · exact teams':'')+(x.exact_slug?' · exact slug':'')).join(' | '):'No matching provider fixture rows were recorded.';
         const diagnosticStats=summary?'Provider rows: '+summary.provider_result_count+' · same date: '+summary.same_date_result_count+' · exact slug: '+summary.exact_slug_count+' · exact teams: '+summary.exact_teams_count+' · partial team candidates: '+summary.partial_team_count:'';
-        return '<div class="settle-fixture-card"><div class="settle-fixture-head"><div><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><small>'+esc(f.match_date||'Date unavailable')+' · '+esc(f.league_code||'No league code')+' · '+linked+' pending picks</small></div><span class="match-status">'+esc(diagnosticLabel(diag?.reason))+'</span></div><div class="blog-help">'+esc(diagnosticStats)+'<br>'+esc(candidateText)+'<br>Checked: '+(diag?.checked_at?esc(dt(diag.checked_at)):'No diagnostic run recorded yet')+'</div><div class="settle-score-entry"><label>Home <input type="number" min="0" step="1" inputmode="numeric" data-home-score="'+esc(f.slug)+'" placeholder="0"></label><label>Away <input type="number" min="0" step="1" inputmode="numeric" data-away-score="'+esc(f.slug)+'" placeholder="0"></label><button type="button" class="today-btn" data-manual-score data-slug="'+esc(f.slug)+'" data-fixture="'+esc(f.home_team+' vs '+f.away_team)+'">Verify score</button></div></div>';
+        return '<div class="settle-fixture-card"><div class="settle-fixture-head"><div><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><small>'+esc(f.match_date||'Date unavailable')+' · '+esc(f.league_code||'No league code')+' · '+linked+' standard picks · '+vipLinked+' VIP legs</small></div><span class="match-status">'+esc(diagnosticLabel(diag?.reason))+'</span></div><div class="blog-help">'+esc(diagnosticStats)+'<br>'+esc(candidateText)+'<br>Checked: '+(diag?.checked_at?esc(dt(diag.checked_at)):'No diagnostic run recorded yet')+'</div><div class="blog-help"><a href="'+searchUrl+'" target="_blank" rel="noopener noreferrer">Research this fixture result ↗</a> · Confirm exact teams, competition and match date before entering a score.</div><div class="settle-score-entry"><label>Home <input type="number" min="0" step="1" inputmode="numeric" data-home-score="'+esc(f.slug)+'" placeholder="0"></label><label>Away <input type="number" min="0" step="1" inputmode="numeric" data-away-score="'+esc(f.slug)+'" placeholder="0"></label></div><label class="blog-help">Verified result source URL <input type="url" inputmode="url" data-result-source="'+esc(f.slug)+'" placeholder="https://…"></label><div class="settle-score-entry"><button type="button" class="today-btn" data-manual-score data-slug="'+esc(f.slug)+'" data-fixture="'+esc(f.home_team+' vs '+f.away_team)+'">Save verified score</button></div></div>';
       }).join('');
       $('settleFixtureDiagnostics').innerHTML=cards||'<div class="ops-muted">No overdue fixtures currently need manual score verification.</div>';
       $('settleFixtureDiagnostics').querySelectorAll('[data-manual-score]').forEach(button=>button.addEventListener('click',()=>saveManualFixtureScore(button)));
-      $('settleMonitorStatus').textContent='Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT · oldest overdue kickoff: '+(oldest?dt(oldest):'none')+' · latest saved result: '+(latest?dt(latest):'none')+'. Partial team-name matches are shown as clues only and never used to settle automatically.';
+      $('settleMonitorStatus').textContent='Checked '+new Date().toLocaleString('en-KE',{timeZone:TZ})+' EAT · '+vipLegCount+' overdue published VIP legs included · oldest overdue kickoff: '+(oldest?dt(oldest):'none')+' · latest saved result: '+(latest?dt(latest):'none')+'. Manual scores require a saved HTTPS source URL. Partial team-name matches are clues only and never auto-settle.';
     }catch(error){
       ids.forEach(id=>{if($(id))$(id).textContent='—';});
       $('settleMonitorRows').innerHTML='<div class="ops-check"><b class="bad">!</b><div><strong>Settlement monitor unavailable</strong><small>'+esc(error.message||error)+'</small></div></div>';
